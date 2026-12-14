@@ -9,15 +9,13 @@ declare(strict_types=1);
 namespace MageOS\PasskeyAuth\Model;
 
 use Magento\Authorization\Model\UserContextInterface;
-use Magento\Integration\Api\Data\UserTokenParametersInterfaceFactory;
-use Magento\Integration\Api\UserTokenIssuerInterface;
+use Magento\Integration\Api\TokenManager;
 use Magento\Integration\Model\CustomUserContextFactory;
 
 class PasskeyTokenService
 {
     public function __construct(
-        private readonly UserTokenIssuerInterface $tokenIssuer,
-        private readonly UserTokenParametersInterfaceFactory $tokenParametersFactory,
+        private readonly TokenManager $tokenManager,
         private readonly CustomUserContextFactory $userContextFactory
     ) {
     }
@@ -28,6 +26,7 @@ class PasskeyTokenService
             'userId' => $customerId,
             'userType' => UserContextInterface::USER_TYPE_CUSTOMER,
         ]);
-        return $this->tokenIssuer->create($userContext, $this->tokenParametersFactory->create());
+        $params = $this->tokenManager->createUserTokenParameters();
+        return $this->tokenManager->create($userContext, $params);
     }
 }
