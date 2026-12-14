@@ -99,7 +99,6 @@ class ResetPasskeyTfaCommandTest extends TestCase
 
         $command = $this->command();
         $ref = new \ReflectionMethod($command, 'execute');
-        $ref->setAccessible(true);
         $result = $ref->invoke($command, $input, $output);
 
         $this->assertSame(0, $result);
@@ -120,7 +119,6 @@ class ResetPasskeyTfaCommandTest extends TestCase
 
         $command = $this->command();
         $ref = new \ReflectionMethod($command, 'execute');
-        $ref->setAccessible(true);
         $result = $ref->invoke($command, $input, $output);
 
         $this->assertSame(0, $result);

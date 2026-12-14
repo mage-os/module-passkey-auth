@@ -19,8 +19,8 @@ use PHPUnit\Framework\TestCase;
  */
 class OptionsGeneratorTest extends TestCase
 {
-    private RegistrationOptionsInterface $optionsGenerator;
-    private Json $json;
+    private ?RegistrationOptionsInterface $optionsGenerator = null;
+    private ?Json $json = null;
 
     protected function setUp(): void
     {

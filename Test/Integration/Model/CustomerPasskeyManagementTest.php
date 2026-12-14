@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
  */
 class CustomerPasskeyManagementTest extends TestCase
 {
-    private CustomerPasskeyManagementInterface $management;
+    private ?CustomerPasskeyManagementInterface $management = null;
 
     protected function setUp(): void
     {

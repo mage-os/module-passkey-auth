@@ -19,8 +19,8 @@ use PHPUnit\Framework\TestCase;
  */
 class ChallengeManagerTest extends TestCase
 {
-    private ChallengeManager $challengeManager;
-    private ChallengeResource $challengeResource;
+    private ?ChallengeManager $challengeManager = null;
+    private ?ChallengeResource $challengeResource = null;
 
     protected function setUp(): void
     {

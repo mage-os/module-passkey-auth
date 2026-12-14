@@ -10,30 +10,34 @@ namespace MageOS\PasskeyAuth\Test\Unit\Model;
 
 use MageOS\PasskeyAuth\Model\PasskeyTokenService;
 use Magento\Authorization\Model\UserContextInterface;
-use Magento\Integration\Api\TokenManager;
+use Magento\Integration\Api\Data\UserTokenParametersInterface;
+use Magento\Integration\Api\Data\UserTokenParametersInterfaceFactory;
+use Magento\Integration\Api\UserTokenIssuerInterface;
 use Magento\Integration\Model\CustomUserContext;
 use Magento\Integration\Model\CustomUserContextFactory;
-use Magento\Integration\Model\UserToken\UserTokenParameters;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 class PasskeyTokenServiceTest extends TestCase
 {
-    private TokenManager&Stub $tokenManager;
-    private CustomUserContextFactory&MockObject $userContextFactory;
+    private UserTokenIssuerInterface&Stub $tokenIssuer;
+    private UserTokenParametersInterfaceFactory&Stub $tokenParametersFactory;
+    private CustomUserContextFactory&Stub $userContextFactory;
     private ?PasskeyTokenService $service = null;
 
     protected function setUp(): void
     {
-        $this->tokenManager = $this->createStub(TokenManager::class);
-        $this->userContextFactory = $this->createMock(CustomUserContextFactory::class);
+        $this->tokenIssuer = $this->createStub(UserTokenIssuerInterface::class);
+        $this->tokenParametersFactory = $this->createStub(UserTokenParametersInterfaceFactory::class);
+        $this->userContextFactory = $this->createStub(CustomUserContextFactory::class);
     }
 
     private function service(): PasskeyTokenService
     {
         return $this->service ??= new PasskeyTokenService(
-            $this->tokenManager,
+            $this->tokenIssuer,
+            $this->tokenParametersFactory,
             $this->userContextFactory
         );
     }
@@ -44,9 +48,11 @@ class PasskeyTokenServiceTest extends TestCase
         $expectedToken = 'abc123tokenvalue';
 
         $userContext = $this->createStub(CustomUserContext::class);
-        $tokenParams = $this->createStub(UserTokenParameters::class);
+        $tokenParams = $this->createStub(UserTokenParametersInterface::class);
 
-        $this->userContextFactory->expects($this->once())
+        $userContextFactory = $this->createMock(CustomUserContextFactory::class);
+        $this->userContextFactory = $userContextFactory;
+        $userContextFactory->expects($this->once())
             ->method('create')
             ->with([
                 'userId' => $customerId,
@@ -54,42 +60,29 @@ class PasskeyTokenServiceTest extends TestCase
             ])
             ->willReturn($userContext);
 
-        $tokenManager = $this->createMock(TokenManager::class);
-        $this->tokenManager = $tokenManager;
+        $this->tokenParametersFactory->method('create')->willReturn($tokenParams);
 
-        $tokenManager->expects($this->once())
-            ->method('createUserTokenParameters')
-            ->willReturn($tokenParams);
-
-        $tokenManager->expects($this->once())
+        $tokenIssuer = $this->createMock(UserTokenIssuerInterface::class);
+        $this->tokenIssuer = $tokenIssuer;
+        $tokenIssuer->expects($this->once())
             ->method('create')
             ->with($userContext, $tokenParams)
             ->willReturn($expectedToken);
 
-        $result = $this->service()->createTokenForCustomer($customerId);
-
-        $this->assertSame($expectedToken, $result);
+        $this->assertSame($expectedToken, $this->service()->createTokenForCustomer($customerId));
     }
 
-    public function testCreateTokenPassesCorrectUserType(): void
+    public function testCreateTokenUsesFreshDefaultParameters(): void
     {
-        $customerId = 99;
-
-        $userContext = $this->createStub(CustomUserContext::class);
-        $tokenParams = $this->createStub(UserTokenParameters::class);
-
-        $this->userContextFactory->expects($this->once())
+        $tokenParametersFactory = $this->createMock(UserTokenParametersInterfaceFactory::class);
+        $this->tokenParametersFactory = $tokenParametersFactory;
+        $tokenParametersFactory->expects($this->once())
             ->method('create')
-            ->with($this->callback(function (array $args): bool {
-                $this->assertArrayHasKey('userType', $args);
-                $this->assertSame(UserContextInterface::USER_TYPE_CUSTOMER, $args['userType']);
-                return true;
-            }))
-            ->willReturn($userContext);
+            ->willReturn($this->createStub(UserTokenParametersInterface::class));
 
-        $this->tokenManager->method('createUserTokenParameters')->willReturn($tokenParams);
-        $this->tokenManager->method('create')->willReturn('token');
+        $this->userContextFactory->method('create')->willReturn($this->createStub(CustomUserContext::class));
+        $this->tokenIssuer->method('create')->willReturn('token');
 
-        $this->service()->createTokenForCustomer($customerId);
+        $this->assertSame('token', $this->service()->createTokenForCustomer(7));
     }
 }

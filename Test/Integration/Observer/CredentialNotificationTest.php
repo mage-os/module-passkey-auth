@@ -22,7 +22,7 @@ use PHPUnit\Framework\TestCase;
  */
 class CredentialNotificationTest extends TestCase
 {
-    private TransportBuilderMock $transportBuilder;
+    private ?TransportBuilderMock $transportBuilder = null;
 
     protected function setUp(): void
     {
