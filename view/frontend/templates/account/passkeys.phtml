@@ -29,7 +29,6 @@ $credentials = $block->getCredentials();
                 <tbody>
                     <?php foreach ($credentials as $credential): ?>
                         <tr data-entity-id="<?= $escaper->escapeHtmlAttr((string) $credential->getEntityId()) ?>"
-                            data-credential-id="<?= $escaper->escapeHtmlAttr($block->getBrowserCredentialId($credential)) ?>"
                             data-user-handle="<?= $escaper->escapeHtmlAttr($block->getBrowserUserHandle($credential)) ?>">
                             <td class="col name passkey-name" data-th="<?= $escaper->escapeHtmlAttr(__('Name')) ?>">
                                 <span class="name-display"><?= $escaper->escapeHtml($credential->getFriendlyName() ?: __('Passkey')) ?></span>

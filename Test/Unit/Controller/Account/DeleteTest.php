@@ -9,7 +9,9 @@ declare(strict_types=1);
 namespace MageOS\PasskeyAuth\Test\Unit\Controller\Account;
 
 use MageOS\PasskeyAuth\Api\CredentialManagementInterface;
+use MageOS\PasskeyAuth\Api\Data\CredentialInterface;
 use MageOS\PasskeyAuth\Controller\Account\Delete;
+use MageOS\PasskeyAuth\Test\Unit\Traits\MocksCredentialRepositoryTrait;
 use MageOS\PasskeyAuth\Test\Unit\Traits\MocksCustomerSessionTrait;
 use MageOS\PasskeyAuth\Test\Unit\Traits\MocksJsonResultTrait;
 use MageOS\PasskeyAuth\Test\Unit\Traits\MocksLoggerTrait;
@@ -23,6 +25,7 @@ use PHPUnit\Framework\TestCase;
 
 class DeleteTest extends TestCase
 {
+    use MocksCredentialRepositoryTrait;
     use MocksCustomerSessionTrait;
     use MocksJsonResultTrait;
     use MocksLoggerTrait;
@@ -41,6 +44,7 @@ class DeleteTest extends TestCase
         $this->credentialManagementMock = $this->createStub(CredentialManagementInterface::class);
         $this->createLoggerStub();
         $this->resultFactoryMock = $this->createStub(ResultFactory::class);
+        $this->createCredentialRepositoryStub();
     }
 
     private function controller(): Delete
@@ -51,7 +55,8 @@ class DeleteTest extends TestCase
             $this->customerSessionMock,
             $this->credentialManagementMock,
             $this->loggerMock,
-            $this->resultFactoryMock
+            $this->resultFactoryMock,
+            $this->credentialRepositoryMock
         );
     }
 
@@ -89,6 +94,37 @@ class DeleteTest extends TestCase
 
         $this->assertNull($this->capturedHttpCode);
         $this->assertFalse($this->capturedData['errors']);
+    }
+
+    public function testExecuteSuccessListsRemainingPasskeysForTheBrowser(): void
+    {
+        $this->configureLoggedIn(10);
+        $this->configureEntityIdParam('55');
+        $credential = $this->createStub(CredentialInterface::class);
+        $credential->method('getCredentialId')->willReturn(base64_encode("\xfb\xff\xfe\x01\x02"));
+        $credential->method('getUserHandle')->willReturn(base64_encode("\xff\xef\xbe\xad"));
+        $this->configureGetByCustomerId(10, [$credential]);
+
+        $this->controller()->execute();
+
+        $this->assertSame(
+            [['id' => '-__-AQI', 'user_handle' => '_---rQ']],
+            $this->capturedData['accepted_credentials']
+        );
+    }
+
+    public function testExecuteSuccessWhenRemainingPasskeysCannotBeListed(): void
+    {
+        $this->configureLoggedIn(10);
+        $this->configureEntityIdParam('55');
+        $this->credentialRepositoryMock->method('getByCustomerId')
+            ->willThrowException(new \RuntimeException('DB error'));
+
+        $this->controller()->execute();
+
+        $this->assertNull($this->capturedHttpCode);
+        $this->assertFalse($this->capturedData['errors']);
+        $this->assertNull($this->capturedData['accepted_credentials']);
     }
 
     public function testExecuteLocalizedException(): void

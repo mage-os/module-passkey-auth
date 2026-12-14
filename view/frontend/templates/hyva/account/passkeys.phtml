@@ -37,7 +37,6 @@ $credentials = $block->getCredentials();
                         <tr x-data="passkeyRow"
                             data-entity-id="<?= /* @noEscape */ $entityId ?>"
                             data-friendly-name="<?= $escaper->escapeHtmlAttr($credential->getFriendlyName() ?? '') ?>"
-                            data-credential-id="<?= $escaper->escapeHtmlAttr($block->getBrowserCredentialId($credential)) ?>"
                             data-user-handle="<?= $escaper->escapeHtmlAttr($block->getBrowserUserHandle($credential)) ?>"
                             class="border-b border-gray-200">
                             <td class="py-3 pr-4">

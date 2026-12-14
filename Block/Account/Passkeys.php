@@ -76,14 +76,6 @@ class Passkeys extends Template
     }
 
     /**
-     * The credential ID as the browser reports it (base64url).
-     */
-    public function getBrowserCredentialId(CredentialInterface $credential): string
-    {
-        return $this->toBase64Url($credential->getCredentialId());
-    }
-
-    /**
      * The WebAuthn user.id the credential was registered with (base64url).
      */
     public function getBrowserUserHandle(CredentialInterface $credential): string

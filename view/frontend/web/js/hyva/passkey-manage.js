@@ -189,7 +189,7 @@ window.addEventListener('alpine:init', () => {
                     // $el is the clicked button here; $root is the row.
                     const row = this.$root;
 
-                    this.signalRemaining(row);
+                    this.signalRemaining(row, result.accepted_credentials);
                     row.style.transition = 'opacity 0.3s';
                     row.style.opacity = '0';
                     setTimeout(() => {
@@ -203,20 +203,18 @@ window.addEventListener('alpine:init', () => {
             }
         },
 
-        signalRemaining(row) {
+        signalRemaining(row, accepted) {
             const container = row.closest('[data-rp-id]');
             const userHandle = row.dataset.userHandle;
 
-            row.dataset.deleted = '1';
-            if (!container) {
+            if (!container || !Array.isArray(accepted)) {
                 return;
             }
-            const remaining = Array.prototype.filter.call(
-                container.querySelectorAll('[data-credential-id]'),
-                (other) => other.dataset.userHandle === userHandle && !other.dataset.deleted
-            ).map((other) => other.dataset.credentialId);
-
-            passkeyCore.signalAcceptedCredentials(container.dataset.rpId, userHandle, remaining);
+            passkeyCore.signalAcceptedCredentials(
+                container.dataset.rpId,
+                userHandle,
+                accepted.filter((other) => other.user_handle === userHandle).map((other) => other.id)
+            );
         }
     }));
 

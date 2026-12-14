@@ -186,7 +186,7 @@ define([
                             if (result.errors) {
                                 self._showMessage(result.message, 'error');
                             } else {
-                                self._signalRemaining($row);
+                                self._signalRemaining($row, result.accepted_credentials);
                                 $row.fadeOut(300, function () {
                                     var $wrapper = $row.closest('.table-wrapper');
 
@@ -209,19 +209,21 @@ define([
         /**
          * Tell the browser which passkeys the deleted one's user still has.
          */
-        _signalRemaining: function ($row) {
-            var userHandle = $row.attr('data-user-handle'),
-                remaining = [];
+        _signalRemaining: function ($row, accepted) {
+            var userHandle = $row.attr('data-user-handle');
 
-            $row.attr('data-deleted', '1');
-            this.element.find('tr[data-credential-id]').each(function () {
-                var $other = $(this);
-
-                if ($other.attr('data-user-handle') === userHandle && !$other.attr('data-deleted')) {
-                    remaining.push($other.attr('data-credential-id'));
-                }
-            });
-            passkeyCore.signalAcceptedCredentials(this.element.attr('data-rp-id'), userHandle, remaining);
+            if (!Array.isArray(accepted)) {
+                return;
+            }
+            passkeyCore.signalAcceptedCredentials(
+                this.element.attr('data-rp-id'),
+                userHandle,
+                accepted.filter(function (other) {
+                    return other.user_handle === userHandle;
+                }).map(function (other) {
+                    return other.id;
+                })
+            );
         },
 
         _onRename: function (e) {

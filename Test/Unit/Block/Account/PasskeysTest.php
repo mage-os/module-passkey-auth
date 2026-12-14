@@ -65,15 +65,11 @@ class PasskeysTest extends TestCase
         $this->assertSame('shop.example.com', $this->block()->getRpId());
     }
 
-    public function testBrowserIdsAreUnpaddedBase64Url(): void
+    public function testBrowserUserHandleIsUnpaddedBase64Url(): void
     {
-        $rawId = "\xfb\xff\xfe\x01\x02";
-        $rawHandle = "\xff\xef\xbe\xad";
         $credential = $this->createStub(CredentialInterface::class);
-        $credential->method('getCredentialId')->willReturn(base64_encode($rawId));
-        $credential->method('getUserHandle')->willReturn(base64_encode($rawHandle));
+        $credential->method('getUserHandle')->willReturn(base64_encode("\xff\xef\xbe\xad"));
 
-        $this->assertSame('-__-AQI', $this->block()->getBrowserCredentialId($credential));
         $this->assertSame('_---rQ', $this->block()->getBrowserUserHandle($credential));
     }
 }
