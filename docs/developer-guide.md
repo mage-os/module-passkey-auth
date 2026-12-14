@@ -205,7 +205,7 @@ require(['MageOS_PasskeyAuth/js/passkey-conditional'], function (conditional) {
 
 The block renders nothing for signed-in customers. After sign-in, `passkey-conditional` refreshes customer data and reloads the page. It ignores the verify reply's `redirect_url`. To go somewhere else, call `passkeyCore.startConditional()` with your own `onSuccess(result)`.
 
-Only one WebAuthn request can be active in a page, so call `passkeyCore.abortConditional()` before starting your own ceremony and wait for the promise it returns. Call `passkeyCore.restartConditional()` when your ceremony fails, to turn autofill back on. `passkeyCore.getCredential()` and `createCredential()` wrap `navigator.credentials.get()`/`create()` with a timeout; check for it with `passkeyCore.isTimeout(error)`.
+Only one WebAuthn request can be active in a page, so call `passkeyCore.abortConditional()` before starting your own ceremony and wait for the promise it returns. Call `passkeyCore.restartConditional()` when your ceremony fails, to turn autofill back on once the modal request has settled. `passkeyCore.getCredential()` and `createCredential()` wrap `navigator.credentials.get()`/`create()` with a timeout tied to the 5-minute challenge lifetime; check for it with `passkeyCore.isTimeout(error)`. `passkeyCore.postJson()` times out after 30 seconds unless you pass a fourth argument; pass `passkeyCore.VERIFY_TIMEOUT_MS` for verify calls.
 
 ### Storefront endpoints
 

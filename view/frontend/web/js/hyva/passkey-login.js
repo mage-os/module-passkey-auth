@@ -69,7 +69,8 @@ window.addEventListener('alpine:init', () => {
                 const reply = await passkeyCore.postJson(
                     this.verifyUrl,
                     result,
-                    passkeyCore.t('Passkey verification failed. Please try again.')
+                    passkeyCore.t('Passkey verification failed. Please try again.'),
+                    passkeyCore.VERIFY_TIMEOUT_MS
                 );
                 passkeyCore.completeSignIn(reply);
             } catch (error) {

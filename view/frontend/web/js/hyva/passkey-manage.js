@@ -79,7 +79,7 @@ window.addEventListener('alpine:init', () => {
                     challengeToken: challengeToken,
                     credential: serialized,
                     friendlyName: friendlyName
-                }, passkeyCore.t('Registration failed.'));
+                }, passkeyCore.t('Registration failed.'), passkeyCore.VERIFY_TIMEOUT_MS);
 
                 this.message = passkeyCore.t('Passkey registered successfully.');
                 this.messageType = 'success';

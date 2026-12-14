@@ -121,7 +121,7 @@ define([
                             friendlyName: friendlyName
                         }),
                         dataType: 'json',
-                        timeout: passkeyCore.REQUEST_TIMEOUT_MS
+                        timeout: passkeyCore.VERIFY_TIMEOUT_MS
                     });
                 });
             }).then(function (result) {

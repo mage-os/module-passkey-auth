@@ -10,7 +10,7 @@ namespace MageOS\PasskeyAuth\Block\Account;
 
 use MageOS\PasskeyAuth\Api\CredentialRepositoryInterface;
 use MageOS\PasskeyAuth\Api\Data\CredentialInterface;
-use MageOS\PasskeyAuth\Model\Config;
+use MageOS\PasskeyAuth\Api\WebAuthnConfigInterface;
 use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\View\Element\Template;
 use Magento\Framework\View\Element\Template\Context;
@@ -21,7 +21,7 @@ class Passkeys extends Template
         Context $context,
         private readonly CustomerSession $customerSession,
         private readonly CredentialRepositoryInterface $credentialRepository,
-        private readonly Config $config,
+        private readonly WebAuthnConfigInterface $config,
         array $data = []
     ) {
         parent::__construct($context, $data);

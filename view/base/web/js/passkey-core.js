@@ -16,15 +16,18 @@
         ENROLLMENT_MAX_DISMISSALS = 3,
         // Re-issue the autofill challenge before the server's 5-minute TTL runs out
         CONDITIONAL_REFRESH_MS = 4 * 60000,
-        // Used when the options carry no timeout; the grace lets the browser's own timeout win
+        // The server's challenge lifetime: a ceremony still running after it can't verify
         CEREMONY_TIMEOUT_MS = 5 * 60000,
-        CEREMONY_GRACE_MS = 10000,
         REQUEST_TIMEOUT_MS = 30000,
-        // Cap on waiting for an aborted autofill request to settle before a modal ceremony
+        // Verify calls are not idempotent, so give a slow success time to arrive
+        VERIFY_TIMEOUT_MS = 120000,
+        // Cap on waiting for an aborted WebAuthn request to settle before starting another
         ABORT_SETTLE_CAP_MS = 1000,
         conditional = null,
         // Set while a modal ceremony runs, so autofill is not re-armed underneath it
         conditionalSuspended = false,
+        suspensions = 0,
+        modalPending = null,
         webauthnFieldSelectors = null,
         translations = null;
 
@@ -72,22 +75,10 @@
     }
 
     /**
-     * Abort the autofill request and resolve once its pending get() has
-     * settled (or after a short cap), as Safari can hang a modal request
-     * started before the aborted one is released.
+     * Resolve once pending has settled, or after a short cap. Safari can hang
+     * a WebAuthn request started before an aborted one is released.
      */
-    function stopConditional() {
-        var pending;
-
-        if (!conditional) {
-            return Promise.resolve();
-        }
-        clearTimeout(conditional.refreshTimer);
-        if (conditional.controller) {
-            conditional.controller.abort();
-            conditional.controller = null;
-        }
-        pending = conditional.pending;
+    function settled(pending) {
         if (!pending) {
             return Promise.resolve();
         }
@@ -98,8 +89,36 @@
         });
     }
 
+    function trackModal(request) {
+        modalPending = request;
+        request.then(function () {}, function () {}).then(function () {
+            if (modalPending === request) {
+                modalPending = null;
+            }
+        });
+
+        return request;
+    }
+
+    /**
+     * Abort the autofill request and resolve once its pending get() has settled.
+     */
+    function stopConditional() {
+        if (!conditional) {
+            return Promise.resolve();
+        }
+        clearTimeout(conditional.refreshTimer);
+        if (conditional.controller) {
+            conditional.controller.abort();
+            conditional.controller = null;
+        }
+
+        return settled(conditional.pending);
+    }
+
     return {
         REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS,
+        VERIFY_TIMEOUT_MS: VERIFY_TIMEOUT_MS,
 
         /**
          * Translate a message without mage/translate, which Hyvä doesn't load.
@@ -155,8 +174,9 @@
          * POST a JSON body to a storefront endpoint and resolve with the JSON
          * reply. Rejects with the server's message (or fallbackMessage) when
          * the reply carries errors; the error's status is the HTTP status.
+         * timeoutMs defaults to REQUEST_TIMEOUT_MS; pass VERIFY_TIMEOUT_MS for verify calls.
          */
-        postJson: function (url, body, fallbackMessage) {
+        postJson: function (url, body, fallbackMessage, timeoutMs) {
             var controller = new AbortController();
 
             return this.withTimeout(fetch(url, {
@@ -180,7 +200,7 @@
 
                     return data;
                 });
-            }), REQUEST_TIMEOUT_MS, controller);
+            }), timeoutMs || REQUEST_TIMEOUT_MS, controller);
         },
 
         /**
@@ -215,15 +235,9 @@
         },
 
         /**
-         * Milliseconds to wait for a modal ceremony with the given options timeout.
-         */
-        ceremonyTimeout: function (timeout) {
-            return (timeout > 0 ? timeout : CEREMONY_TIMEOUT_MS) + CEREMONY_GRACE_MS;
-        },
-
-        /**
          * navigator.credentials.get() for a modal ceremony, rejected with a
-         * TimeoutError (and aborted) if it never settles.
+         * TimeoutError (and aborted) if it is still running when the
+         * challenge expires.
          */
         getCredential: function (requestOptions) {
             var controller = new AbortController();
@@ -231,8 +245,8 @@
             requestOptions.signal = controller.signal;
 
             return this.withTimeout(
-                navigator.credentials.get(requestOptions),
-                this.ceremonyTimeout(requestOptions.publicKey.timeout),
+                trackModal(navigator.credentials.get(requestOptions)),
+                CEREMONY_TIMEOUT_MS,
                 controller
             );
         },
@@ -246,8 +260,8 @@
             creationOptions.signal = controller.signal;
 
             return this.withTimeout(
-                navigator.credentials.create(creationOptions),
-                this.ceremonyTimeout(creationOptions.publicKey.timeout),
+                trackModal(navigator.credentials.create(creationOptions)),
+                CEREMONY_TIMEOUT_MS,
                 controller
             );
         },
@@ -361,17 +375,27 @@
          */
         abortConditional: function () {
             conditionalSuspended = true;
+            suspensions++;
 
             return stopConditional();
         },
 
         /**
-         * Re-arm autofill, e.g. after a modal ceremony failed. No-op unless
-         * startConditional() armed it.
+         * Re-arm autofill, e.g. after a modal ceremony failed, once the modal
+         * request has settled (or after a short cap). No-op unless
+         * startConditional() armed it, or if another ceremony began meanwhile.
          */
         restartConditional: function () {
-            conditionalSuspended = false;
-            this.armConditional();
+            var self = this,
+                suspension = suspensions;
+
+            return settled(modalPending).then(function () {
+                if (suspension !== suspensions) {
+                    return;
+                }
+                conditionalSuspended = false;
+                self.armConditional();
+            });
         },
 
         /**
@@ -424,7 +448,7 @@
                     return self.postJson(conditional.config.verifyUrl, {
                         challengeToken: options.challengeToken,
                         credential: self.serializeAssertionResponse(credential)
-                    });
+                    }, '', VERIFY_TIMEOUT_MS);
                 });
             }).then(function (result) {
                 if (typeof conditional.config.onSuccess === 'function') {

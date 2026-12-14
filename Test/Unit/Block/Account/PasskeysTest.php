@@ -9,8 +9,8 @@ declare(strict_types=1);
 namespace MageOS\PasskeyAuth\Test\Unit\Block\Account;
 
 use MageOS\PasskeyAuth\Api\Data\CredentialInterface;
+use MageOS\PasskeyAuth\Api\WebAuthnConfigInterface;
 use MageOS\PasskeyAuth\Block\Account\Passkeys;
-use MageOS\PasskeyAuth\Model\Config;
 use MageOS\PasskeyAuth\Test\Unit\Traits\MocksCredentialRepositoryTrait;
 use MageOS\PasskeyAuth\Test\Unit\Traits\MocksCustomerSessionTrait;
 use Magento\Framework\View\Element\Template\Context;
@@ -23,13 +23,13 @@ class PasskeysTest extends TestCase
     use MocksCredentialRepositoryTrait;
 
     private Context&Stub $contextMock;
-    private Config&Stub $config;
+    private WebAuthnConfigInterface&Stub $config;
     private ?Passkeys $block = null;
 
     protected function setUp(): void
     {
         $this->contextMock = $this->createStub(Context::class);
-        $this->config = $this->createStub(Config::class);
+        $this->config = $this->createStub(WebAuthnConfigInterface::class);
         $this->createCustomerSessionStub();
         $this->createCredentialRepositoryStub();
     }

@@ -86,7 +86,8 @@ define([
                     return passkeyCore.postJson(
                         self.options.verifyUrl,
                         result,
-                        $t('Passkey verification failed. Please try again.')
+                        $t('Passkey verification failed. Please try again.'),
+                        passkeyCore.VERIFY_TIMEOUT_MS
                     );
                 })
                 .then(function (result) {
