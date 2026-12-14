@@ -105,6 +105,8 @@
             <argument name="extraActions" xsi:type="array">
                 <item name="configurepost" xsi:type="string">tfa/passkey/configurepost</item>
                 <item name="authpost" xsi:type="string">tfa/passkey/authpost</item>
+                <item name="verifyidentity" xsi:type="string">tfa/passkey/verifyidentity</item>
+                <item name="verifyidentitypost" xsi:type="string">tfa/passkey/verifyidentitypost</item>
             </argument>
             <argument name="canReset" xsi:type="boolean">true</argument>
         </arguments>
