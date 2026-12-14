@@ -4,7 +4,7 @@ All notable changes to this module are listed here. The format follows [Keep a C
 
 ## [Unreleased]
 
-### Changed
+### Breaking changes
 
 - **Requires PHP 8.3+ and Magento 2.4.9+ or Mage-OS 3.0+** (`magento/module-two-factor-auth` 1.1.8+). The new verify-identity actions use `TfaProviderSessionInterface`, which earlier TwoFactorAuth versions lack.
 
