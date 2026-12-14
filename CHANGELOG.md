@@ -6,7 +6,7 @@ All notable changes to this module are listed here. The format follows [Keep a C
 
 ### Changed
 
-- **Requires `magento/module-two-factor-auth` 1.1.8 or later** (Mage-OS 3.0+). The new verify-identity actions use `TfaProviderSessionInterface`, which earlier versions lack, so `setup:di:compile` would fail there.
+- **Requires PHP 8.3+ and Magento 2.4.9+ or Mage-OS 3.0+** (`magento/module-two-factor-auth` 1.1.8+). The new verify-identity actions use `TfaProviderSessionInterface`, which earlier TwoFactorAuth versions lack.
 
 ### Fixed
 
