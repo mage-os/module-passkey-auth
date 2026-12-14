@@ -63,6 +63,7 @@ The storefront screenshots show the Luma theme.
 |-----------|---------|
 | **PHP** | 8.2+ |
 | **Magento Open Source / Mage-OS** | 2.4.6+ |
+| **Magento_TwoFactorAuth** | 1.1.8+ (Mage-OS 3.0+) |
 | **HTTPS** | Required (WebAuthn does not work over plain HTTP) |
 
 ## Installation

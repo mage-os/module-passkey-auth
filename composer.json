@@ -13,7 +13,7 @@
         "magento/module-email": "*",
         "magento/module-integration": "*",
         "magento/module-store": "*",
-        "magento/module-two-factor-auth": "*",
+        "magento/module-two-factor-auth": "^1.1.8",
         "magento/module-ui": "*",
         "magento/module-user": "*",
         "symfony/serializer": "^6.4 || ^7.0 || ^8.0",
