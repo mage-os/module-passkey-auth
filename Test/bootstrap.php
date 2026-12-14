@@ -46,8 +46,10 @@ spl_autoload_register(function (string $className): void {
     $code .= "{$kind} {$shortName}{$body}";
 
     $stubFile = tempnam(sys_get_temp_dir(), 'passkey-auth-stub-');
+    if ($stubFile === false || file_put_contents($stubFile, $code) === false) {
+        throw new \RuntimeException("Could not write a test stub for {$className}");
+    }
     try {
-        file_put_contents($stubFile, $code);
         require $stubFile;
     } finally {
         unlink($stubFile);
