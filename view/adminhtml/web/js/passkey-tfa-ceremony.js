@@ -79,6 +79,9 @@ define([
          * @returns {String}
          */
         describeError: function (err) {
+            if (passkeyCore.isTimeout(err)) {
+                return $t('The passkey request didn\'t complete. Please try again.');
+            }
             if (typeof DOMException !== 'undefined' && err instanceof DOMException) {
                 switch (err.name) {
                     case 'NotAllowedError':
@@ -105,8 +108,16 @@ define([
                 url: this.postUrl,
                 type: 'POST',
                 dataType: 'json',
+                timeout: passkeyCore.REQUEST_TIMEOUT_MS,
                 data: $.extend({form_key: window.FORM_KEY}, data)
-            })).catch(function () {
+            })).catch(function (xhr) {
+                var error;
+
+                if (xhr && xhr.statusText === 'timeout') {
+                    error = new Error('');
+                    error.name = 'TimeoutError';
+                    throw error;
+                }
                 throw new Error($t('Server error. Please try again.'));
             }).then(function (response) {
                 if (response.success === false) {

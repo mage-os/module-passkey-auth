@@ -28,7 +28,7 @@ define([
             var self = this;
 
             this.runCeremony('authenticating', function (options) {
-                return navigator.credentials.get(passkeyCore.prepareRequestOptions(options))
+                return passkeyCore.getCredential(passkeyCore.prepareRequestOptions(options))
                     .then(function (credential) {
                         return passkeyCore.serializeAssertionResponse(credential);
                     });

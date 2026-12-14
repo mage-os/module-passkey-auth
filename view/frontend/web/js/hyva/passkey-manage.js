@@ -72,7 +72,7 @@ window.addEventListener('alpine:init', () => {
                 const options = await passkeyCore.postJson(this.registrationOptionsUrl, {}, passkeyCore.t('Registration failed.'));
                 const challengeToken = options.challengeToken;
                 const creationOptions = passkeyCore.prepareCreationOptions(options);
-                const credential = await navigator.credentials.create(creationOptions);
+                const credential = await passkeyCore.createCredential(creationOptions);
                 const serialized = passkeyCore.serializeAttestationResponse(credential);
 
                 await passkeyCore.postJson(this.registrationVerifyUrl, {
@@ -86,7 +86,9 @@ window.addEventListener('alpine:init', () => {
                 setTimeout(function () { window.location.reload(); }, 1000);
             } catch (err) {
                 this.busy = false;
-                if (err.name === 'NotAllowedError') {
+                if (passkeyCore.isTimeout(err)) {
+                    this.message = passkeyCore.t('Passkey registration didn\'t complete. Please try again.');
+                } else if (err.name === 'NotAllowedError') {
                     this.message = passkeyCore.t('Passkey registration was cancelled.');
                 } else if (err.name === 'InvalidStateError') {
                     this.message = passkeyCore.t('This device already has a passkey for your account. Try signing in with it instead.');
@@ -187,6 +189,7 @@ window.addEventListener('alpine:init', () => {
                     // $el is the clicked button here; $root is the row.
                     const row = this.$root;
 
+                    this.signalRemaining(row);
                     row.style.transition = 'opacity 0.3s';
                     row.style.opacity = '0';
                     setTimeout(() => {
@@ -198,6 +201,22 @@ window.addEventListener('alpine:init', () => {
             } catch (e) {
                 this.$dispatch('passkey-message', {text: passkeyCore.t('Failed to delete passkey.'), type: 'error'});
             }
+        },
+
+        signalRemaining(row) {
+            const container = row.closest('[data-rp-id]');
+            const userHandle = row.dataset.userHandle;
+
+            row.dataset.deleted = '1';
+            if (!container) {
+                return;
+            }
+            const remaining = Array.prototype.filter.call(
+                container.querySelectorAll('[data-credential-id]'),
+                (other) => other.dataset.userHandle === userHandle && !other.dataset.deleted
+            ).map((other) => other.dataset.credentialId);
+
+            passkeyCore.signalAcceptedCredentials(container.dataset.rpId, userHandle, remaining);
         }
     }));
 

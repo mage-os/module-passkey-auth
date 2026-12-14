@@ -7,7 +7,8 @@
 /** @var \Magento\Framework\Escaper $escaper */
 $credentials = $block->getCredentials();
 ?>
-<div class="passkey-management" id="passkey-management">
+<div class="passkey-management" id="passkey-management"
+     data-rp-id="<?= $escaper->escapeHtmlAttr($block->getRpId()) ?>">
     <div class="message info empty passkey-empty"<?= $credentials ? ' style="display:none;"' : '' ?>>
         <div>
             <?= $escaper->escapeHtml(__('You have no passkeys registered. Passkeys let you sign in quickly and securely using your device biometrics or a security key.')) ?>
@@ -27,7 +28,9 @@ $credentials = $block->getCredentials();
                 </thead>
                 <tbody>
                     <?php foreach ($credentials as $credential): ?>
-                        <tr data-entity-id="<?= $escaper->escapeHtmlAttr((string) $credential->getEntityId()) ?>">
+                        <tr data-entity-id="<?= $escaper->escapeHtmlAttr((string) $credential->getEntityId()) ?>"
+                            data-credential-id="<?= $escaper->escapeHtmlAttr($block->getBrowserCredentialId($credential)) ?>"
+                            data-user-handle="<?= $escaper->escapeHtmlAttr($block->getBrowserUserHandle($credential)) ?>">
                             <td class="col name passkey-name" data-th="<?= $escaper->escapeHtmlAttr(__('Name')) ?>">
                                 <span class="name-display"><?= $escaper->escapeHtml($credential->getFriendlyName() ?: __('Passkey')) ?></span>
                                 <input type="text" class="name-edit" style="display:none;"

@@ -102,12 +102,13 @@ define([
                 type: 'POST',
                 contentType: 'application/json',
                 data: '{}',
-                dataType: 'json'
+                dataType: 'json',
+                timeout: passkeyCore.REQUEST_TIMEOUT_MS
             }).then(function (options) {
                 var challengeToken = options.challengeToken;
                 var creationOptions = passkeyCore.prepareCreationOptions(options);
 
-                return navigator.credentials.create(creationOptions).then(function (credential) {
+                return passkeyCore.createCredential(creationOptions).then(function (credential) {
                     var serialized = passkeyCore.serializeAttestationResponse(credential);
 
                     return $.ajax({
@@ -119,7 +120,8 @@ define([
                             credential: serialized,
                             friendlyName: friendlyName
                         }),
-                        dataType: 'json'
+                        dataType: 'json',
+                        timeout: passkeyCore.REQUEST_TIMEOUT_MS
                     });
                 });
             }).then(function (result) {
@@ -131,7 +133,9 @@ define([
                     setTimeout(function () { window.location.reload(); }, 1000);
                 }
             }).catch(function (err) {
-                if (err.name === 'NotAllowedError') {
+                if (passkeyCore.isTimeout(err) || err.statusText === 'timeout') {
+                    self._showMessage($t('Passkey registration didn\'t complete. Please try again.'), 'error');
+                } else if (err.name === 'NotAllowedError') {
                     self._showMessage($t('Passkey registration was cancelled.'), 'error');
                 } else if (err.name === 'InvalidStateError') {
                     self._showMessage(
@@ -182,6 +186,7 @@ define([
                             if (result.errors) {
                                 self._showMessage(result.message, 'error');
                             } else {
+                                self._signalRemaining($row);
                                 $row.fadeOut(300, function () {
                                     var $wrapper = $row.closest('.table-wrapper');
 
@@ -199,6 +204,24 @@ define([
                     }
                 }
             });
+        },
+
+        /**
+         * Tell the browser which passkeys the deleted one's user still has.
+         */
+        _signalRemaining: function ($row) {
+            var userHandle = $row.attr('data-user-handle'),
+                remaining = [];
+
+            $row.attr('data-deleted', '1');
+            this.element.find('tr[data-credential-id]').each(function () {
+                var $other = $(this);
+
+                if ($other.attr('data-user-handle') === userHandle && !$other.attr('data-deleted')) {
+                    remaining.push($other.attr('data-credential-id'));
+                }
+            });
+            passkeyCore.signalAcceptedCredentials(this.element.attr('data-rp-id'), userHandle, remaining);
         },
 
         _onRename: function (e) {

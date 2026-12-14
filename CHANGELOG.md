@@ -2,6 +2,14 @@
 
 All notable changes to this module are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- Passkey sign-in, registration and admin 2FA no longer stay stuck on "Waiting for your passkey…" when the browser or the server never answers. Each step now times out (the ceremony's own timeout plus a short grace, or 30 seconds for requests) and shows a "didn't complete, please try again" message. (#19)
+- "Sign in with Passkey" now waits for the cancelled autofill request to finish before opening the passkey sheet, which avoided a Safari hang on retry. Autofill is no longer re-armed while the sheet is open. (#19)
+- After you delete a passkey on the Passkeys page, browsers that support the WebAuthn Signal API are told which passkeys remain, so they can stop offering the deleted one. (#19)
+
 ## [1.0.1] - 2026-09-28
 
 ### Fixed

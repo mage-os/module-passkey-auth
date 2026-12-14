@@ -45,20 +45,26 @@ window.addEventListener('alpine:init', () => {
         },
 
         async login() {
+            if (this.loading) {
+                return;
+            }
             this.message = '';
             this.messageType = '';
             this.loading = true;
 
             // Only one WebAuthn request may be active: hand off from the
             // pending autofill (conditional) request to the modal ceremony.
-            passkeyCore.abortConditional();
+            const released = passkeyCore.abortConditional();
 
             try {
-                const options = await passkeyCore.postJson(
-                    this.optionsUrl,
-                    {email: this.getEmail()},
-                    passkeyCore.t('Unable to sign in with passkey. Please use your password.')
-                );
+                const [options] = await Promise.all([
+                    passkeyCore.postJson(
+                        this.optionsUrl,
+                        {email: this.getEmail()},
+                        passkeyCore.t('Unable to sign in with passkey. Please use your password.')
+                    ),
+                    released
+                ]);
                 const result = await this.performAssertion(options);
                 const reply = await passkeyCore.postJson(
                     this.verifyUrl,
@@ -67,7 +73,9 @@ window.addEventListener('alpine:init', () => {
                 );
                 passkeyCore.completeSignIn(reply);
             } catch (error) {
-                this.message = error.message || passkeyCore.t('Passkey sign-in failed.');
+                this.message = passkeyCore.isTimeout(error)
+                    ? passkeyCore.t('Passkey sign-in didn\'t complete. Please try again.')
+                    : error.message || passkeyCore.t('Passkey sign-in failed.');
                 this.messageType = 'error';
                 this.loading = false;
                 passkeyCore.restartConditional();
@@ -79,12 +87,15 @@ window.addEventListener('alpine:init', () => {
             const requestOptions = passkeyCore.prepareRequestOptions(serverOptions);
 
             try {
-                const credential = await navigator.credentials.get(requestOptions);
+                const credential = await passkeyCore.getCredential(requestOptions);
                 return {
                     challengeToken: challengeToken,
                     credential: passkeyCore.serializeAssertionResponse(credential)
                 };
             } catch (err) {
+                if (passkeyCore.isTimeout(err)) {
+                    throw err;
+                }
                 if (err.name === 'NotAllowedError') {
                     throw new Error(passkeyCore.t('Passkey sign-in was cancelled, or no passkey for this account was found on this device.'));
                 }

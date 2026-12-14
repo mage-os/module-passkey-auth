@@ -16,7 +16,15 @@
         ENROLLMENT_MAX_DISMISSALS = 3,
         // Re-issue the autofill challenge before the server's 5-minute TTL runs out
         CONDITIONAL_REFRESH_MS = 4 * 60000,
+        // Used when the options carry no timeout; the grace lets the browser's own timeout win
+        CEREMONY_TIMEOUT_MS = 5 * 60000,
+        CEREMONY_GRACE_MS = 10000,
+        REQUEST_TIMEOUT_MS = 30000,
+        // Cap on waiting for an aborted autofill request to settle before a modal ceremony
+        ABORT_SETTLE_CAP_MS = 1000,
         conditional = null,
+        // Set while a modal ceremony runs, so autofill is not re-armed underneath it
+        conditionalSuspended = false,
         webauthnFieldSelectors = null,
         translations = null;
 
@@ -55,7 +63,44 @@
         }
     }
 
+    function namedError(name) {
+        var error = new Error('');
+
+        error.name = name;
+
+        return error;
+    }
+
+    /**
+     * Abort the autofill request and resolve once its pending get() has
+     * settled (or after a short cap), as Safari can hang a modal request
+     * started before the aborted one is released.
+     */
+    function stopConditional() {
+        var pending;
+
+        if (!conditional) {
+            return Promise.resolve();
+        }
+        clearTimeout(conditional.refreshTimer);
+        if (conditional.controller) {
+            conditional.controller.abort();
+            conditional.controller = null;
+        }
+        pending = conditional.pending;
+        if (!pending) {
+            return Promise.resolve();
+        }
+
+        return new Promise(function (resolve) {
+            setTimeout(resolve, ABORT_SETTLE_CAP_MS);
+            pending.then(resolve, resolve);
+        });
+    }
+
     return {
+        REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS,
+
         /**
          * Translate a message without mage/translate, which Hyvä doesn't load.
          * Falls back to the English text. %1, %2... are replaced by the
@@ -112,14 +157,17 @@
          * the reply carries errors; the error's status is the HTTP status.
          */
         postJson: function (url, body, fallbackMessage) {
-            return fetch(url, {
+            var controller = new AbortController();
+
+            return this.withTimeout(fetch(url, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest'
                 },
                 body: JSON.stringify(body),
-                credentials: 'same-origin'
+                credentials: 'same-origin',
+                signal: controller.signal
             }).then(function (response) {
                 return response.json().then(function (data) {
                     var error;
@@ -132,7 +180,97 @@
 
                     return data;
                 });
+            }), REQUEST_TIMEOUT_MS, controller);
+        },
+
+        /**
+         * Settle like promise, or reject with a TimeoutError after ms and
+         * then abort controller. Rejecting first keeps the AbortError from
+         * surfacing as the reason.
+         */
+        withTimeout: function (promise, ms, controller) {
+            return new Promise(function (resolve, reject) {
+                var timer = setTimeout(function () {
+                    reject(namedError('TimeoutError'));
+                    if (controller) {
+                        controller.abort();
+                    }
+                }, ms);
+
+                promise.then(function (value) {
+                    clearTimeout(timer);
+                    resolve(value);
+                }, function (error) {
+                    clearTimeout(timer);
+                    reject(error);
+                });
             });
+        },
+
+        /**
+         * Whether a ceremony step was given up on because it never settled.
+         */
+        isTimeout: function (error) {
+            return !!error && error.name === 'TimeoutError';
+        },
+
+        /**
+         * Milliseconds to wait for a modal ceremony with the given options timeout.
+         */
+        ceremonyTimeout: function (timeout) {
+            return (timeout > 0 ? timeout : CEREMONY_TIMEOUT_MS) + CEREMONY_GRACE_MS;
+        },
+
+        /**
+         * navigator.credentials.get() for a modal ceremony, rejected with a
+         * TimeoutError (and aborted) if it never settles.
+         */
+        getCredential: function (requestOptions) {
+            var controller = new AbortController();
+
+            requestOptions.signal = controller.signal;
+
+            return this.withTimeout(
+                navigator.credentials.get(requestOptions),
+                this.ceremonyTimeout(requestOptions.publicKey.timeout),
+                controller
+            );
+        },
+
+        /**
+         * navigator.credentials.create() with the same timeout as getCredential().
+         */
+        createCredential: function (creationOptions) {
+            var controller = new AbortController();
+
+            creationOptions.signal = controller.signal;
+
+            return this.withTimeout(
+                navigator.credentials.create(creationOptions),
+                this.ceremonyTimeout(creationOptions.publicKey.timeout),
+                controller
+            );
+        },
+
+        /**
+         * Tell the browser which of the user's passkeys the server still
+         * accepts, so it can hide or remove the others. No-op when unsupported.
+         */
+        signalAcceptedCredentials: function (rpId, userHandle, credentialIds) {
+            var api = window.PublicKeyCredential;
+
+            if (!rpId || !userHandle || !api || typeof api.signalAllAcceptedCredentials !== 'function') {
+                return;
+            }
+            try {
+                api.signalAllAcceptedCredentials({
+                    rpId: rpId,
+                    userId: userHandle,
+                    allAcceptedCredentialIds: credentialIds
+                }).catch(function () {});
+            } catch (e) {
+                // Best effort only
+            }
         },
 
         /**
@@ -209,24 +347,22 @@
                 if (!available) {
                     return;
                 }
-                conditional = {config: config, restartsLeft: 3, controller: null};
+                conditional = {config: config, restartsLeft: 3, controller: null, pending: null};
                 self.markWebauthnFields(config.selectors || self.EMAIL_SELECTORS);
-                self.restartConditional();
+                self.armConditional();
             });
         },
 
         /**
-         * Cancel the pending autofill request. Required before a modal
-         * ceremony: browsers allow only one active WebAuthn request.
+         * Cancel the pending autofill request before a modal ceremony:
+         * browsers allow only one active WebAuthn request. Resolves once the
+         * aborted request has settled, or after a short cap. Autofill stays
+         * off until restartConditional().
          */
         abortConditional: function () {
-            if (conditional) {
-                clearTimeout(conditional.refreshTimer);
-                if (conditional.controller) {
-                    conditional.controller.abort();
-                    conditional.controller = null;
-                }
-            }
+            conditionalSuspended = true;
+
+            return stopConditional();
         },
 
         /**
@@ -234,19 +370,34 @@
          * startConditional() armed it.
          */
         restartConditional: function () {
+            conditionalSuspended = false;
+            this.armConditional();
+        },
+
+        /**
+         * Issue a fresh autofill request, unless a modal ceremony suspended it.
+         */
+        armConditional: function () {
             var self = this,
                 picked = false,
+                released,
                 controller;
 
-            if (!conditional) {
+            if (!conditional || conditionalSuspended) {
                 return;
             }
 
-            this.abortConditional();
+            released = stopConditional();
             controller = conditional.controller = new AbortController();
 
-            this.postJson(conditional.config.optionsUrl, {}).then(function (options) {
-                var request = self.prepareRequestOptions(options);
+            Promise.all([this.postJson(conditional.config.optionsUrl, {}), released]).then(function (values) {
+                var options = values[0],
+                    request = self.prepareRequestOptions(options),
+                    pending;
+
+                if (controller.signal.aborted) {
+                    throw namedError('AbortError');
+                }
 
                 // The browser keeps the request open for as long as the page;
                 // swap in a fresh challenge before the server expires this one.
@@ -257,7 +408,14 @@
                 request.mediation = 'conditional';
                 request.signal = controller.signal;
 
-                return navigator.credentials.get(request).then(function (credential) {
+                pending = conditional.pending = navigator.credentials.get(request);
+                pending.then(function () {}, function () {}).then(function () {
+                    if (conditional.pending === pending) {
+                        conditional.pending = null;
+                    }
+                });
+
+                return pending.then(function (credential) {
                     if (!credential) {
                         throw new Error('cancelled');
                     }
@@ -291,7 +449,7 @@
                 }
                 if (conditional.restartsLeft > 0) {
                     conditional.restartsLeft--;
-                    self.restartConditional();
+                    self.armConditional();
                 }
             });
         },
@@ -316,7 +474,7 @@
                 });
                 return;
             }
-            this.restartConditional();
+            this.armConditional();
         },
 
         /**
