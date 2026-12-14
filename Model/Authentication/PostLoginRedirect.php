@@ -67,7 +67,9 @@ class PostLoginRedirect
         $cookieUrl = $this->accountRedirect->getRedirectCookie();
         if (!$toDashboard && $cookieUrl) {
             $this->accountRedirect->clearRedirectCookie();
-            return (string) $this->redirect->success($cookieUrl);
+            if (!str_contains((string) $cookieUrl, 'logoutSuccess')) {
+                return (string) $this->redirect->success($cookieUrl);
+            }
         }
 
         // Account\Redirect::updateLastCustomerId(): a different customer than the last one drops the old target

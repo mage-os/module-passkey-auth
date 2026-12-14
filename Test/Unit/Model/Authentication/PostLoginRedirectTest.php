@@ -117,6 +117,38 @@ class PostLoginRedirectTest extends TestCase
         $this->assertSame('https://example.com/checkout/', $this->postLoginRedirect()->getUrl());
     }
 
+    public function testLogoutSuccessRedirectCookieIsClearedAndSkipped(): void
+    {
+        $this->configureRedirectToDashboard(false);
+        $this->accountRedirect = $this->createMock(AccountRedirect::class);
+        $this->accountRedirect->method('getRedirectCookie')
+            ->willReturn('https://example.com/customer/account/logoutSuccess/');
+        $this->accountRedirect->expects($this->once())->method('clearRedirectCookie');
+        $this->redirect->method('success')->willReturnCallback(fn (string $url) => $url);
+
+        $this->assertSame(self::ACCOUNT_URL, $this->postLoginRedirect()->getUrl());
+    }
+
+    public function testLogoutSuccessRedirectCookieFallsThroughToBeforeAuthUrl(): void
+    {
+        $this->sessionData['before_auth_url'] = 'https://example.com/sales/order/history/';
+        $this->accountRedirect->method('getRedirectCookie')
+            ->willReturn('https://example.com/customer/account/logoutSuccess/');
+        $this->redirect->method('success')->willReturnCallback(fn (string $url) => $url);
+
+        $this->assertSame('https://example.com/sales/order/history/', $this->postLoginRedirect()->getUrl());
+    }
+
+    public function testLogoutSuccessRedirectCookieFallsThroughToReferer(): void
+    {
+        $this->accountRedirect->method('getRedirectCookie')
+            ->willReturn('https://example.com/customer/account/logoutSuccess/');
+        $this->redirect->method('success')->willReturnCallback(fn (string $url) => $url);
+        $this->request->method('getParam')->willReturn(base64_encode('https://example.com/checkout/cart/'));
+
+        $this->assertSame('https://example.com/checkout/cart/', $this->postLoginRedirect()->getUrl());
+    }
+
     public function testRedirectCookieIgnoredWhenAlwaysRedirectingToDashboard(): void
     {
         $this->configureRedirectToDashboard(true);
