@@ -8,6 +8,9 @@
 <ruleset name="MageOS_PasskeyAuth">
     <description>Magento2 standard. Warnings fail the build; exclusions below are the deliberate exceptions.</description>
 
+    <!-- The module's allow-plugins: false keeps dealerdirect from registering these -->
+    <config name="installed_paths" value="vendor/magento/magento-coding-standard,vendor/magento/php-compatibility-fork,vendor/phpcsstandards/phpcsutils"/>
+
     <file>.</file>
     <exclude-pattern>*/vendor/*</exclude-pattern>
     <exclude-pattern>*/node_modules/*</exclude-pattern>
