@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace MageOS\PasskeyAuth\Test\Unit\Block\Account;
 
 use MageOS\PasskeyAuth\Api\Data\CredentialInterface;
+use MageOS\PasskeyAuth\Api\WebAuthnConfigInterface;
 use MageOS\PasskeyAuth\Block\Account\Passkeys;
 use MageOS\PasskeyAuth\Test\Unit\Traits\MocksCredentialRepositoryTrait;
 use MageOS\PasskeyAuth\Test\Unit\Traits\MocksCustomerSessionTrait;
@@ -22,11 +23,13 @@ class PasskeysTest extends TestCase
     use MocksCredentialRepositoryTrait;
 
     private Context&Stub $contextMock;
+    private WebAuthnConfigInterface&Stub $config;
     private ?Passkeys $block = null;
 
     protected function setUp(): void
     {
         $this->contextMock = $this->createStub(Context::class);
+        $this->config = $this->createStub(WebAuthnConfigInterface::class);
         $this->createCustomerSessionStub();
         $this->createCredentialRepositoryStub();
     }
@@ -36,7 +39,8 @@ class PasskeysTest extends TestCase
         return $this->block ??= new Passkeys(
             $this->contextMock,
             $this->customerSessionMock,
-            $this->credentialRepositoryMock
+            $this->credentialRepositoryMock,
+            $this->config
         );
     }
 
@@ -52,5 +56,20 @@ class PasskeysTest extends TestCase
         $this->configureGetByCustomerId($customerId, $credentials);
 
         $this->assertSame($credentials, $this->block()->getCredentials());
+    }
+
+    public function testGetRpId(): void
+    {
+        $this->config->method('getRpId')->willReturn('shop.example.com');
+
+        $this->assertSame('shop.example.com', $this->block()->getRpId());
+    }
+
+    public function testBrowserUserHandleIsUnpaddedBase64Url(): void
+    {
+        $credential = $this->createStub(CredentialInterface::class);
+        $credential->method('getUserHandle')->willReturn(base64_encode("\xff\xef\xbe\xad"));
+
+        $this->assertSame('_---rQ', $this->block()->getBrowserUserHandle($credential));
     }
 }

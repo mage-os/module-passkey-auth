@@ -10,6 +10,7 @@ namespace MageOS\PasskeyAuth\Block\Account;
 
 use MageOS\PasskeyAuth\Api\CredentialRepositoryInterface;
 use MageOS\PasskeyAuth\Api\Data\CredentialInterface;
+use MageOS\PasskeyAuth\Api\WebAuthnConfigInterface;
 use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\View\Element\Template;
 use Magento\Framework\View\Element\Template\Context;
@@ -20,6 +21,7 @@ class Passkeys extends Template
         Context $context,
         private readonly CustomerSession $customerSession,
         private readonly CredentialRepositoryInterface $credentialRepository,
+        private readonly WebAuthnConfigInterface $config,
         array $data = []
     ) {
         parent::__construct($context, $data);
@@ -66,5 +68,23 @@ class Passkeys extends Template
     public function getRenameUrl(): string
     {
         return $this->getUrl('passkey/account/rename');
+    }
+
+    public function getRpId(): string
+    {
+        return $this->config->getRpId();
+    }
+
+    /**
+     * The WebAuthn user.id the credential was registered with (base64url).
+     */
+    public function getBrowserUserHandle(CredentialInterface $credential): string
+    {
+        return $this->toBase64Url($credential->getUserHandle());
+    }
+
+    private function toBase64Url(string $base64): string
+    {
+        return rtrim(strtr($base64, '+/', '-_'), '=');
     }
 }

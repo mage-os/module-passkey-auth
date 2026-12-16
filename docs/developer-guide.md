@@ -205,7 +205,7 @@ require(['MageOS_PasskeyAuth/js/passkey-conditional'], function (conditional) {
 
 The block renders nothing for signed-in customers. After sign-in, `passkey-conditional` refreshes customer data and reloads the page. It ignores the verify reply's `redirect_url`. To go somewhere else, call `passkeyCore.startConditional()` with your own `onSuccess(result)`.
 
-Only one WebAuthn request can be active in a page, so call `passkeyCore.abortConditional()` before starting your own ceremony.
+Only one WebAuthn request can be active in a page, so call `passkeyCore.abortConditional()` before starting your own ceremony and wait for the promise it returns. Call `passkeyCore.restartConditional()` when your ceremony fails, to turn autofill back on once the modal request has settled. `passkeyCore.getCredential()` and `createCredential()` wrap `navigator.credentials.get()`/`create()` with a timeout tied to the 5-minute challenge lifetime; check for it with `passkeyCore.isTimeout(error)`. `passkeyCore.postJson()` times out after 30 seconds unless you pass a fourth argument; pass `passkeyCore.VERIFY_TIMEOUT_MS` for verify calls.
 
 ### Storefront endpoints
 
@@ -218,7 +218,7 @@ The storefront uses these session-based JSON endpoints. They are not a public AP
 | `POST /passkey/registration/options` | Yes | `{}` |
 | `POST /passkey/registration/verify` | Yes | `{"challengeToken": "…", "credential": {…}, "friendlyName": "…"}` |
 | `POST /passkey/account/rename` | Yes | `{"entity_id": 1, "friendly_name": "…"}` |
-| `POST /passkey/account/delete` | Yes | Form field `entity_id` |
+| `POST /passkey/account/delete` | Yes | Form field `entity_id`. Success also returns `accepted_credentials`, the remaining passkeys as `{id, user_handle}` in base64url (null if they could not be listed). |
 | `GET /passkey/account` | Yes | The My Account page |
 
 Send `X-Requested-With: XMLHttpRequest` with every POST. Magento's CSRF check requires it. Errors come back as `{"errors": true, "message": "…"}` with HTTP 400 (401 when not signed in). The verify endpoint also replies 429 when the failed sign-in limit is hit, and 403 when the passkey is valid but the account can't sign in (locked, not confirmed, or group excluded from the website).

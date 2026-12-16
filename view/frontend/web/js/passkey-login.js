@@ -59,40 +59,54 @@ define([
         _onLogin: function () {
             var self = this;
             var email = this._getEmailValue();
+            var released;
 
+            if (this._busy) {
+                return;
+            }
             this._clearMessage();
             this._setBusy(true);
 
             // Only one WebAuthn request may be active: hand off from the
             // pending autofill (conditional) request to the modal ceremony.
-            passkeyCore.abortConditional();
+            released = passkeyCore.abortConditional();
 
-            passkeyCore.postJson(
-                this.options.optionsUrl,
-                { email: email },
-                $t('Unable to sign in with passkey. Please use your password.')
-            )
-                .then(function (options) {
-                    return self._performAssertion(options);
+            Promise.all([
+                passkeyCore.postJson(
+                    this.options.optionsUrl,
+                    { email: email },
+                    $t('Unable to sign in with passkey. Please use your password.')
+                ),
+                released
+            ])
+                .then(function (values) {
+                    return self._performAssertion(values[0]);
                 })
                 .then(function (result) {
                     return passkeyCore.postJson(
                         self.options.verifyUrl,
                         result,
-                        $t('Passkey verification failed. Please try again.')
+                        $t('Passkey verification failed. Please try again.'),
+                        passkeyCore.VERIFY_TIMEOUT_MS
                     );
                 })
                 .then(function (result) {
                     self._onSignedIn(result);
                 })
                 .catch(function (error) {
-                    self._showMessage(error.message || $t('Passkey sign-in failed.'), 'error');
+                    self._showMessage(
+                        passkeyCore.isTimeout(error)
+                            ? $t('Passkey sign-in didn\'t complete. Please try again.')
+                            : error.message || $t('Passkey sign-in failed.'),
+                        'error'
+                    );
                     self._setBusy(false);
                     passkeyCore.restartConditional();
                 });
         },
 
         _setBusy: function (busy) {
+            this._busy = busy;
             this.$button.prop('disabled', busy)
                 .attr('aria-busy', busy ? 'true' : 'false')
                 .toggleClass('passkey-busy', busy)
@@ -108,7 +122,7 @@ define([
             var challengeToken = serverOptions.challengeToken;
             var requestOptions = passkeyCore.prepareRequestOptions(serverOptions);
 
-            return navigator.credentials.get(requestOptions)
+            return passkeyCore.getCredential(requestOptions)
                 .then(function (credential) {
                     return {
                         challengeToken: challengeToken,
@@ -116,6 +130,9 @@ define([
                     };
                 })
                 .catch(function (err) {
+                    if (passkeyCore.isTimeout(err)) {
+                        throw err;
+                    }
                     if (err.name === 'NotAllowedError') {
                         throw new Error($t('Passkey sign-in was cancelled, or no passkey for this account was found on this device.'));
                     }

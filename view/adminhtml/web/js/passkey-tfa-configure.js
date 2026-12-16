@@ -18,7 +18,7 @@ define([
             var self = this;
 
             this.runCeremony('registering', function (options) {
-                return navigator.credentials.create(passkeyCore.prepareCreationOptions(options))
+                return passkeyCore.createCredential(passkeyCore.prepareCreationOptions(options))
                     .then(function (credential) {
                         return passkeyCore.serializeAttestationResponse(credential);
                     });
