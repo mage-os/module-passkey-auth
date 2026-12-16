@@ -50,6 +50,9 @@ class ChallengeManagerTest extends TestCase
         $this->challengeManager->consume($token, ChallengeManager::TYPE_AUTHENTICATION);
     }
 
+    /**
+     * @magentoDataFixture Magento/Customer/_files/customer.php
+     */
     public function testConsumeRejectsTypeMismatch(): void
     {
         $token = $this->challengeManager->create(ChallengeManager::TYPE_REGISTRATION, '{}', 1);
@@ -59,6 +62,9 @@ class ChallengeManagerTest extends TestCase
         $this->challengeManager->consume($token, ChallengeManager::TYPE_AUTHENTICATION);
     }
 
+    /**
+     * @magentoDataFixture Magento/Customer/_files/customer.php
+     */
     public function testConsumeRejectsWrongCustomer(): void
     {
         $token = $this->challengeManager->create(ChallengeManager::TYPE_REGISTRATION, '{}', 1);
