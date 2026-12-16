@@ -143,6 +143,7 @@ Routine rejections are logged as warnings with a `reason` in `var/log/system.log
 | Admin revoke failed | Error in `var/log/exception.log` |
 | Admin passkey registered | Magento_TwoFactorAuth alert, and info in `var/log/system.log` |
 | Admin passkey registration or sign-in failed | Magento_TwoFactorAuth alert, and a warning in `var/log/system.log` when the passkey check failed |
+| Admin passkey identity verification failed (before setting up another 2FA provider) | Magento_TwoFactorAuth alert, and a warning in `var/log/system.log` when the passkey check failed |
 | Expired challenges removed by cron | Info in `var/log/system.log` |
 
 Logs include customer IDs and credential IDs, but not keys or challenge tokens.

@@ -4,8 +4,13 @@ All notable changes to this module are listed here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Breaking changes
+
+- **Requires PHP 8.3+ and Magento 2.4.9+ or Mage-OS 3.0+** (`magento/module-two-factor-auth` 1.1.8+). The new verify-identity actions use `TfaProviderSessionInterface`, which earlier TwoFactorAuth versions lack.
+
 ### Fixed
 
+- Admins with a passkey can now use it to verify their identity before setting up another two-factor provider. The provider-selection page linked Passkey to the storefront home page because `tfa/passkey/verifyidentity` did not exist. (#26)
 - Passkey sign-in, registration and admin 2FA no longer stay stuck on "Waiting for your passkey…" when the browser or the server never answers. Each step now times out (5 minutes for the passkey sheet, matching the challenge lifetime; 30 seconds for option requests and 2 minutes for verify requests) and shows a "didn't complete, please try again" message. (#19)
 - "Sign in with Passkey" now waits for the cancelled autofill request to finish before opening the passkey sheet, which avoided a Safari hang on retry. Autofill is no longer re-armed while the sheet is open, and is re-armed only after a failed or timed-out sheet has closed. (#19)
 - After you delete a passkey on the Passkeys page, browsers that support the WebAuthn Signal API are told which passkeys remain, so they can stop offering the deleted one. (#19)
