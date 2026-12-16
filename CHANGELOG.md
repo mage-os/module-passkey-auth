@@ -2,6 +2,16 @@
 
 All notable changes to this module are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Breaking changes
+
+- **Requires PHP 8.3+ and Magento 2.4.9+ or Mage-OS 3.0+** (`magento/module-two-factor-auth` 1.1.8+). The new verify-identity actions use `TfaProviderSessionInterface`, which earlier TwoFactorAuth versions lack.
+
+### Fixed
+
+- Admins with a passkey can now use it to verify their identity before setting up another two-factor provider. The provider-selection page linked Passkey to the storefront home page because `tfa/passkey/verifyidentity` did not exist. (#26)
+
 ## [1.0.1] - 2026-09-28
 
 ### Fixed
