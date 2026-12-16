@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE.txt for license details.
+ */
+-->
+<ruleset name="MageOS_PasskeyAuth">
+    <description>Magento2 standard. Warnings fail the build; exclusions below are the deliberate exceptions.</description>
+
+    <file>.</file>
+    <exclude-pattern>*/vendor/*</exclude-pattern>
+    <exclude-pattern>*/node_modules/*</exclude-pattern>
+
+    <rule ref="Magento2">
+        <!-- Docblocks only where they add something beyond the typed signature -->
+        <exclude name="Magento2.Annotation.MethodAnnotationStructure"/>
+        <exclude name="Magento2.Annotation.MethodArguments"/>
+        <exclude name="Magento2.Commenting.ClassPropertyPHPDocFormatting"/>
+        <!-- Grouped by purpose (layout, then colour), not alphabetically -->
+        <exclude name="Magento2.Less.PropertiesSorting"/>
+    </rule>
+
+    <!-- Inline SVG paths and Alpine/Knockout bindings -->
+    <rule ref="Generic.Files.LineLength">
+        <exclude-pattern>*.phtml</exclude-pattern>
+    </rule>
+
+    <!-- WebAuthn credential IDs are standard base64 of binary data; the RP ID and redirect checks parse URLs -->
+    <rule ref="Magento2.Functions.DiscouragedFunction">
+        <exclude-pattern>Model/AdminTfa/Engine.php</exclude-pattern>
+        <exclude-pattern>Model/Authentication/OptionsGenerator.php</exclude-pattern>
+        <exclude-pattern>Model/Authentication/PostLoginRedirect.php</exclude-pattern>
+        <exclude-pattern>Model/Registration/OptionsGenerator.php</exclude-pattern>
+        <exclude-pattern>Model/UserHandleGenerator.php</exclude-pattern>
+        <exclude-pattern>Model/WebAuthn/BaseUrlParserTrait.php</exclude-pattern>
+    </rule>
+
+    <!-- An unknown email must look like an account without passkeys (anti-enumeration) -->
+    <rule ref="Magento2.CodeAnalysis.EmptyBlock">
+        <exclude-pattern>Model/Authentication/OptionsGenerator.php</exclude-pattern>
+    </rule>
+</ruleset>
