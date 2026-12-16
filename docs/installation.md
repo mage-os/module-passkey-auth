@@ -4,9 +4,9 @@
 
 | Component | Version |
 |---|---|
-| PHP | 8.2 or later |
-| Magento Open Source or Mage-OS | 2.4.6 or later |
-| Magento_TwoFactorAuth | Installed and enabled (the module depends on it) |
+| PHP | 8.3 or later |
+| Magento Open Source or Mage-OS | Magento 2.4.9 or later, or Mage-OS 3.0 or later |
+| Magento_TwoFactorAuth | 1.1.8 or later, installed and enabled (the module depends on it) |
 | HTTPS | Required. Browsers only allow passkeys on secure pages. `localhost` also counts as secure for local development. |
 
 The module installs [`web-auth/webauthn-lib`](https://github.com/web-auth/webauthn-lib) 5.2 or later through Composer.

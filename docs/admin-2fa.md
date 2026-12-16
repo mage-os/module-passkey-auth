@@ -14,7 +14,7 @@ From the command line, set the full list of providers you want. For example:
 bin/magento config:set twofactorauth/general/force_providers google,passkey
 ```
 
-If more than one provider is allowed, each admin can pick which one to set up.
+If more than one provider is allowed, each admin can pick which one to set up. An admin who already has a passkey can use it to confirm their identity before setting up another provider.
 
 ## Register an admin passkey
 
@@ -59,4 +59,4 @@ If an admin has lost their passkey and no other admin can sign in, run `security
 
 ## Logging
 
-Successful registrations, failed registrations, and failed sign-ins are reported through Magento_TwoFactorAuth's alert mechanism. When the passkey check itself fails, the reason is also logged as a warning in `var/log/system.log`.
+Successful registrations, failed registrations, failed sign-ins, and failed identity checks are reported through Magento_TwoFactorAuth's alert mechanism. When the passkey check itself fails, the reason is also logged as a warning in `var/log/system.log`.

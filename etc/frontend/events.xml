@@ -11,4 +11,8 @@
         <observer name="mageos_passkey_flag_new_account"
                   instance="MageOS\PasskeyAuth\Observer\FlagNewAccount"/>
     </event>
+    <event name="hyva_config_generate_before">
+        <observer name="mageos_passkey_register_hyva_config"
+                  instance="MageOS\PasskeyAuth\Observer\RegisterModuleForHyvaConfig"/>
+    </event>
 </config>
