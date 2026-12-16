@@ -39,13 +39,19 @@ spl_autoload_register(function (string $className): void {
     $shortName = array_pop($parts);
     $namespace = implode('\\', $parts);
 
-    $code = '';
+    $code = "<?php\n";
     if ($namespace !== '') {
         $code .= "namespace {$namespace};\n\n";
     }
     $code .= "{$kind} {$shortName}{$body}";
 
-    // eval is intentional: generates stub classes for test mocking,
-    // same approach as Magento's GeneratedClassesAutoloader
-    eval($code); // phpcs:ignore Squiz.PHP.Eval
+    $stubFile = tempnam(sys_get_temp_dir(), 'passkey-auth-stub-');
+    if ($stubFile === false || file_put_contents($stubFile, $code) === false) {
+        throw new \RuntimeException("Could not write a test stub for {$className}");
+    }
+    try {
+        require $stubFile;
+    } finally {
+        unlink($stubFile);
+    }
 });

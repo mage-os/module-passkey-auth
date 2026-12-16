@@ -19,9 +19,9 @@ use PHPUnit\Framework\TestCase;
  */
 class OptionsGeneratorTest extends TestCase
 {
-    private AuthenticationOptionsInterface $optionsGenerator;
-    private Json $json;
-    private ChallengeCollectionFactory $challengeCollectionFactory;
+    private ?AuthenticationOptionsInterface $optionsGenerator = null;
+    private ?Json $json = null;
+    private ?ChallengeCollectionFactory $challengeCollectionFactory = null;
 
     protected function setUp(): void
     {

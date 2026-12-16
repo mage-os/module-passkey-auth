@@ -20,8 +20,8 @@ use PHPUnit\Framework\TestCase;
  */
 class CredentialManagementTest extends TestCase
 {
-    private CredentialManagementInterface $management;
-    private CredentialRepositoryInterface $repository;
+    private ?CredentialManagementInterface $management = null;
+    private ?CredentialRepositoryInterface $repository = null;
 
     protected function setUp(): void
     {

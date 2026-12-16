@@ -21,8 +21,8 @@ use PHPUnit\Framework\TestCase;
  */
 class CredentialRepositoryTest extends TestCase
 {
-    private CredentialRepositoryInterface $repository;
-    private CredentialInterfaceFactory $factory;
+    private ?CredentialRepositoryInterface $repository = null;
+    private ?CredentialInterfaceFactory $factory = null;
 
     protected function setUp(): void
     {

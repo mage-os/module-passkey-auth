@@ -96,7 +96,9 @@ class CredentialRepository implements CredentialRepositoryInterface
         if ($credential->getEntityId()) {
             $this->resource->load($model, $credential->getEntityId());
             if (!$model->getId()) {
-                throw new CouldNotSaveException(__('Passkey credential with ID "%1" does not exist.', $credential->getEntityId()));
+                throw new CouldNotSaveException(
+                    __('Passkey credential with ID "%1" does not exist.', $credential->getEntityId())
+                );
             }
         }
 
