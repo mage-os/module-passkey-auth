@@ -13,6 +13,8 @@ All notable changes to this module are listed here. The format follows [Keep a C
 - Admins with a passkey can now use it to verify their identity before setting up another two-factor provider. The provider-selection page linked Passkey to the storefront home page because `tfa/passkey/verifyidentity` did not exist. (#26)
 - Passkey sign-in, registration and admin 2FA no longer stay stuck on "Waiting for your passkey…" when the browser or the server never answers. Each step now times out (5 minutes for the passkey sheet, matching the challenge lifetime; 30 seconds for option requests and 2 minutes for verify requests) and shows a "didn't complete, please try again" message. (#19)
 - "Sign in with Passkey" now waits for the cancelled autofill request to finish before opening the passkey sheet, which avoided a Safari hang on retry. Autofill is no longer re-armed while the sheet is open, and is re-armed only after a failed or timed-out sheet has closed. (#19)
+- Retrying right after a timed-out passkey sheet now waits for the old request to close before opening a new one, for sign-in, registration and admin 2FA. (#19)
+- On Hyvä, deleting or renaming a passkey when several are listed now acts on the row you clicked. Every row used the last row's ID and name.
 - After you delete a passkey on the Passkeys page, browsers that support the WebAuthn Signal API are told which passkeys remain, so they can stop offering the deleted one. (#19)
 
 ## [1.0.1] - 2026-09-28

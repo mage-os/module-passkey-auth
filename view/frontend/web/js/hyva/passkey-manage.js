@@ -12,6 +12,8 @@ window.addEventListener('alpine:init', () => {
         messageType: '',
         busy: false,
         rowCount: 0,
+        registrationOptionsUrl: '',
+        registrationVerifyUrl: '',
 
         get hasMessage() { return this.message !== ''; },
         get hasRows() { return this.rowCount > 0; },
@@ -101,6 +103,11 @@ window.addEventListener('alpine:init', () => {
     }));
 
     Alpine.data('passkeyRow', () => ({
+        // Declared here: Alpine assigns undeclared properties to the outer passkeyManage scope, shared by all rows
+        entityId: 0,
+        friendlyName: '',
+        deleteUrl: '',
+        renameUrl: '',
         editing: false,
         editName: '',
 

@@ -101,6 +101,17 @@
     }
 
     /**
+     * Start a modal request once the previous one has settled (or after a
+     * short cap): a retry right after a timeout must not overlap the
+     * aborted request.
+     */
+    function startModal(start) {
+        return settled(modalPending).then(function () {
+            return trackModal(start());
+        });
+    }
+
+    /**
      * Abort the autofill request and resolve once its pending get() has settled.
      */
     function stopConditional() {
@@ -245,7 +256,9 @@
             requestOptions.signal = controller.signal;
 
             return this.withTimeout(
-                trackModal(navigator.credentials.get(requestOptions)),
+                startModal(function () {
+                    return navigator.credentials.get(requestOptions);
+                }),
                 CEREMONY_TIMEOUT_MS,
                 controller
             );
@@ -260,7 +273,9 @@
             creationOptions.signal = controller.signal;
 
             return this.withTimeout(
-                trackModal(navigator.credentials.create(creationOptions)),
+                startModal(function () {
+                    return navigator.credentials.create(creationOptions);
+                }),
                 CEREMONY_TIMEOUT_MS,
                 controller
             );
