@@ -19,6 +19,7 @@ use Magento\Framework\Url\DecoderInterface;
 use Magento\Framework\Url\HostChecker;
 use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
@@ -115,6 +116,66 @@ class PostLoginRedirectTest extends TestCase
         $this->redirect->method('success')->willReturnCallback(fn (string $url) => $url);
 
         $this->assertSame('https://example.com/checkout/', $this->postLoginRedirect()->getUrl());
+    }
+
+    public function testLogoutSuccessRedirectCookieIsClearedAndSkipped(): void
+    {
+        $this->configureRedirectToDashboard(false);
+        $this->accountRedirect = $this->createMock(AccountRedirect::class);
+        $this->accountRedirect->method('getRedirectCookie')
+            ->willReturn('https://example.com/customer/account/logoutSuccess/');
+        $this->accountRedirect->expects($this->once())->method('clearRedirectCookie');
+        $this->redirect->method('success')->willReturnCallback(fn (string $url) => $url);
+
+        $this->assertSame(self::ACCOUNT_URL, $this->postLoginRedirect()->getUrl());
+    }
+
+    public function testLogoutSuccessRedirectCookieFallsThroughToBeforeAuthUrl(): void
+    {
+        $this->sessionData['before_auth_url'] = 'https://example.com/sales/order/history/';
+        $this->accountRedirect->method('getRedirectCookie')
+            ->willReturn('https://example.com/customer/account/logoutSuccess/');
+        $this->redirect->method('success')->willReturnCallback(fn (string $url) => $url);
+
+        $this->assertSame('https://example.com/sales/order/history/', $this->postLoginRedirect()->getUrl());
+    }
+
+    public function testLogoutSuccessRedirectCookieFallsThroughToReferer(): void
+    {
+        $this->accountRedirect->method('getRedirectCookie')
+            ->willReturn('https://example.com/customer/account/logoutSuccess/');
+        $this->redirect->method('success')->willReturnCallback(fn (string $url) => $url);
+        $this->request->method('getParam')->willReturn(base64_encode('https://example.com/checkout/cart/'));
+
+        $this->assertSame('https://example.com/checkout/cart/', $this->postLoginRedirect()->getUrl());
+    }
+
+    #[DataProvider('logoutSuccessCookieProvider')]
+    public function testLogoutSuccessRedirectCookieVariantsAreSkipped(string $cookieUrl): void
+    {
+        $this->accountRedirect->method('getRedirectCookie')->willReturn($cookieUrl);
+        $this->redirect->method('success')->willReturnCallback(fn (string $url) => $url);
+
+        $this->assertSame(self::ACCOUNT_URL, $this->postLoginRedirect()->getUrl());
+    }
+
+    public static function logoutSuccessCookieProvider(): array
+    {
+        return [
+            'no trailing slash' => ['https://example.com/customer/account/logoutSuccess'],
+            'store code prefix' => ['https://example.com/default/customer/account/logoutSuccess/'],
+            'index.php prefix' => ['https://example.com/index.php/customer/account/logoutSuccess/'],
+            'with query' => ['https://example.com/customer/account/logoutSuccess/?___store=default'],
+        ];
+    }
+
+    public function testRedirectCookieMentioningLogoutSuccessInQueryIsKept(): void
+    {
+        $searchUrl = 'https://example.com/catalogsearch/result/?q=logoutSuccess';
+        $this->accountRedirect->method('getRedirectCookie')->willReturn($searchUrl);
+        $this->redirect->method('success')->willReturnCallback(fn (string $url) => $url);
+
+        $this->assertSame($searchUrl, $this->postLoginRedirect()->getUrl());
     }
 
     public function testRedirectCookieIgnoredWhenAlwaysRedirectingToDashboard(): void
