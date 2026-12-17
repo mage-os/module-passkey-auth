@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  compute_matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.filter.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: graycoreio/github-actions-magento2/supported-version@v9.5.0
+        id: supported-version
+        with:
+          project: ecosystem
+      - id: filter
+        env:
+          MATRIX: ${{ steps.supported-version.outputs.matrix }}
+          DROP: '^magento/project-community-edition:2\.4\.[0-8](-|$)'
+        run: |
+          matrix=$(jq -c --arg drop "$DROP" '.magento |= map(select(test($drop) | not)) | .include |= map(select(.magento | test($drop) | not))' <<< "$MATRIX")
+          echo "$matrix"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+  check-extension:
+    needs: compute_matrix
+    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@v9.5.0
+    with:
+      matrix: ${{ needs.compute_matrix.outputs.matrix }}
