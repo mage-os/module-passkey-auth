@@ -16,6 +16,7 @@ All notable changes to this module are listed here. The format follows [Keep a C
 - Retrying right after a timed-out passkey sheet now waits for the old request to close before opening a new one, for sign-in, registration and admin 2FA. (#19)
 - On Hyvä, deleting or renaming a passkey when several are listed now acts on the row you clicked. Every row used the last row's ID and name.
 - After you delete a passkey on the Passkeys page, browsers that support the WebAuthn Signal API are told which passkeys remain, so they can stop offering the deleted one. (#19)
+- Deleting a passkey from **My Account > Passkeys** no longer signs the customer out. The next page failed with "The session has expired, please login again." (HTTP 500 in developer mode). Other sessions of the customer still end, as intended.
 
 ## [1.0.1] - 2026-09-28
 

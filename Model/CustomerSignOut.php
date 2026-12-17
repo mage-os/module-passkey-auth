@@ -9,6 +9,9 @@ declare(strict_types=1);
 namespace MageOS\PasskeyAuth\Model;
 
 use Magento\Customer\Api\SessionCleanerInterface;
+use Magento\Customer\Model\ResourceModel\Visitor as VisitorResource;
+use Magento\Customer\Model\Visitor;
+use Magento\Framework\Stdlib\DateTime;
 use Magento\Integration\Api\CustomerTokenServiceInterface;
 use Psr\Log\LoggerInterface;
 
@@ -22,7 +25,10 @@ class CustomerSignOut
     public function __construct(
         private readonly SessionCleanerInterface $sessionCleaner,
         private readonly CustomerTokenServiceInterface $customerTokenService,
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        private readonly Visitor $visitor,
+        private readonly VisitorResource $visitorResource,
+        private readonly DateTime $dateTime
     ) {
     }
 
@@ -58,6 +64,7 @@ class CustomerSignOut
     {
         try {
             $this->sessionCleaner->clearFor($customerId);
+            $this->keepCurrentVisitor($customerId);
             return true;
         } catch (\Exception $e) {
             $this->logger->error('Failed to end customer sessions after passkey removal', [
@@ -65,6 +72,23 @@ class CustomerSignOut
                 'customer_id' => $customerId,
             ]);
             return false;
+        }
+    }
+
+    /**
+     * SessionCleaner moves the current visitor's created_at past the cutoff, but the storefront's postdispatch
+     * visitor save writes the old value back, which expires this session on the next request.
+     */
+    private function keepCurrentVisitor(int $customerId): void
+    {
+        $visitorId = (int) $this->visitor->getId();
+        if (!$visitorId || (int) $this->visitor->getData('customer_id') !== $customerId) {
+            return;
+        }
+
+        $createdAt = $this->visitorResource->fetchCreatedAt($visitorId);
+        if ($createdAt !== null) {
+            $this->visitor->setData('created_at', $this->dateTime->formatDate($createdAt));
         }
     }
 }
