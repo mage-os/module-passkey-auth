@@ -5,7 +5,7 @@
 Please **do not** open a public GitHub issue for security vulnerabilities.
 
 Report suspected vulnerabilities privately via
-[GitHub Security Advisories](https://github.com/mage-os-lab/module-passkey-auth/security/advisories/new)
+[GitHub Security Advisories](https://github.com/mage-os/module-passkey-auth/security/advisories/new)
 for this repository. You should receive an acknowledgement within a few
 business days. Please include reproduction steps, the module version, and the
 Magento/Mage-OS and PHP versions involved.
@@ -71,9 +71,9 @@ accounts and admin two-factor authentication. Key properties relied on:
   not checked.
 - **Account checks**: Locked, unconfirmed, and excluded accounts are refused
   as for password sign-in, and failed passkey attempts never lock an account.
-  See [Locked and unconfirmed accounts](https://github.com/mage-os-lab/module-passkey-auth/blob/main/docs/security.md#locked-and-unconfirmed-accounts).
+  See [Locked and unconfirmed accounts](https://github.com/mage-os/module-passkey-auth/blob/main/docs/security.md#locked-and-unconfirmed-accounts).
 - **Sign-out on removal**: Removing a passkey signs the customer out. See
-  [Sessions and tokens after a passkey is removed](https://github.com/mage-os-lab/module-passkey-auth/blob/main/docs/security.md#sessions-and-tokens-after-a-passkey-is-removed).
+  [Sessions and tokens after a passkey is removed](https://github.com/mage-os/module-passkey-auth/blob/main/docs/security.md#sessions-and-tokens-after-a-passkey-is-removed).
 - **Change visibility**: Adding or removing a passkey triggers a customer
   notification email (configurable).
 
