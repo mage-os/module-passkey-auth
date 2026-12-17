@@ -12,6 +12,8 @@ window.addEventListener('alpine:init', () => {
         messageType: '',
         busy: false,
         rowCount: 0,
+        registrationOptionsUrl: '',
+        registrationVerifyUrl: '',
 
         get hasMessage() { return this.message !== ''; },
         get hasRows() { return this.rowCount > 0; },
@@ -72,21 +74,23 @@ window.addEventListener('alpine:init', () => {
                 const options = await passkeyCore.postJson(this.registrationOptionsUrl, {}, passkeyCore.t('Registration failed.'));
                 const challengeToken = options.challengeToken;
                 const creationOptions = passkeyCore.prepareCreationOptions(options);
-                const credential = await navigator.credentials.create(creationOptions);
+                const credential = await passkeyCore.createCredential(creationOptions);
                 const serialized = passkeyCore.serializeAttestationResponse(credential);
 
                 await passkeyCore.postJson(this.registrationVerifyUrl, {
                     challengeToken: challengeToken,
                     credential: serialized,
                     friendlyName: friendlyName
-                }, passkeyCore.t('Registration failed.'));
+                }, passkeyCore.t('Registration failed.'), passkeyCore.VERIFY_TIMEOUT_MS);
 
                 this.message = passkeyCore.t('Passkey registered successfully.');
                 this.messageType = 'success';
                 setTimeout(function () { window.location.reload(); }, 1000);
             } catch (err) {
                 this.busy = false;
-                if (err.name === 'NotAllowedError') {
+                if (passkeyCore.isTimeout(err)) {
+                    this.message = passkeyCore.t('Passkey registration didn\'t complete. Please try again.');
+                } else if (err.name === 'NotAllowedError') {
                     this.message = passkeyCore.t('Passkey registration was cancelled.');
                 } else if (err.name === 'InvalidStateError') {
                     this.message = passkeyCore.t('This device already has a passkey for your account. Try signing in with it instead.');
@@ -99,6 +103,11 @@ window.addEventListener('alpine:init', () => {
     }));
 
     Alpine.data('passkeyRow', () => ({
+        // Declared here: Alpine assigns undeclared properties to the outer passkeyManage scope, shared by all rows
+        entityId: 0,
+        friendlyName: '',
+        deleteUrl: '',
+        renameUrl: '',
         editing: false,
         editName: '',
 
@@ -187,6 +196,7 @@ window.addEventListener('alpine:init', () => {
                     // $el is the clicked button here; $root is the row.
                     const row = this.$root;
 
+                    this.signalRemaining(row, result.accepted_credentials);
                     row.style.transition = 'opacity 0.3s';
                     row.style.opacity = '0';
                     setTimeout(() => {
@@ -198,6 +208,20 @@ window.addEventListener('alpine:init', () => {
             } catch (e) {
                 this.$dispatch('passkey-message', {text: passkeyCore.t('Failed to delete passkey.'), type: 'error'});
             }
+        },
+
+        signalRemaining(row, accepted) {
+            const container = row.closest('[data-rp-id]');
+            const userHandle = row.dataset.userHandle;
+
+            if (!container || !Array.isArray(accepted)) {
+                return;
+            }
+            passkeyCore.signalAcceptedCredentials(
+                container.dataset.rpId,
+                userHandle,
+                accepted.filter((other) => other.user_handle === userHandle).map((other) => other.id)
+            );
         }
     }));
 

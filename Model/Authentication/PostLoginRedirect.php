@@ -67,7 +67,9 @@ class PostLoginRedirect
         $cookieUrl = $this->accountRedirect->getRedirectCookie();
         if (!$toDashboard && $cookieUrl) {
             $this->accountRedirect->clearRedirectCookie();
-            return (string) $this->redirect->success($cookieUrl);
+            if (!$this->isLogoutSuccessUrl((string) $cookieUrl)) {
+                return (string) $this->redirect->success($cookieUrl);
+            }
         }
 
         // Account\Redirect::updateLastCustomerId(): a different customer than the last one drops the old target
@@ -94,6 +96,13 @@ class PostLoginRedirect
         }
 
         return (string) $session->getData('after_auth_url', true) ?: $beforeAuthUrl;
+    }
+
+    private function isLogoutSuccessUrl(string $url): bool
+    {
+        $path = rtrim((string) parse_url($url, PHP_URL_PATH), '/');
+
+        return str_ends_with(strtolower($path), '/customer/account/logoutsuccess');
     }
 
     /**

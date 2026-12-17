@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace MageOS\PasskeyAuth\Controller\Account;
 
 use MageOS\PasskeyAuth\Api\CredentialManagementInterface;
+use MageOS\PasskeyAuth\Api\CredentialRepositoryInterface;
 use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\App\CsrfAwareActionInterface;
@@ -28,7 +29,8 @@ class Delete implements HttpPostActionInterface, CsrfAwareActionInterface
         private readonly CustomerSession $customerSession,
         private readonly CredentialManagementInterface $credentialManagement,
         private readonly LoggerInterface $logger,
-        private readonly ResultFactory $resultFactory
+        private readonly ResultFactory $resultFactory,
+        private readonly CredentialRepositoryInterface $credentialRepository
     ) {
     }
 
@@ -66,6 +68,7 @@ class Delete implements HttpPostActionInterface, CsrfAwareActionInterface
             return $resultJson->setData([
                 'errors' => false,
                 'message' => __('Passkey deleted.'),
+                'accepted_credentials' => $this->getAcceptedCredentials($customerId),
             ]);
         } catch (LocalizedException $e) {
             return $resultJson->setHttpResponseCode(400)->setData([
@@ -79,5 +82,32 @@ class Delete implements HttpPostActionInterface, CsrfAwareActionInterface
                 'message' => __('Unable to delete passkey. Please try again.'),
             ]);
         }
+    }
+
+    /**
+     * The customer's remaining passkeys in browser (base64url) form, or null when they can't be listed.
+     *
+     * @return array<int, array{id: string, user_handle: string}>|null
+     */
+    private function getAcceptedCredentials(int $customerId): ?array
+    {
+        try {
+            $accepted = [];
+            foreach ($this->credentialRepository->getByCustomerId($customerId) as $credential) {
+                $accepted[] = [
+                    'id' => $this->toBase64Url($credential->getCredentialId()),
+                    'user_handle' => $this->toBase64Url($credential->getUserHandle()),
+                ];
+            }
+            return $accepted;
+        } catch (\Throwable $e) {
+            $this->logger->error('Passkey list after delete error', ['exception' => $e->getMessage()]);
+            return null;
+        }
+    }
+
+    private function toBase64Url(string $base64): string
+    {
+        return rtrim(strtr($base64, '+/', '-_'), '=');
     }
 }

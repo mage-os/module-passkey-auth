@@ -12,6 +12,7 @@ $credentials = $block->getCredentials();
      data-registration-verify-url="<?= $escaper->escapeHtmlAttr($block->getRegistrationVerifyUrl()) ?>"
      data-delete-url="<?= $escaper->escapeHtmlAttr($block->getDeleteUrl()) ?>"
      data-rename-url="<?= $escaper->escapeHtmlAttr($block->getRenameUrl()) ?>"
+     data-rp-id="<?= $escaper->escapeHtmlAttr($block->getRpId()) ?>"
      @passkey-message="handleMessage"
      @passkey-deleted="rowDeleted">
 
@@ -36,6 +37,7 @@ $credentials = $block->getCredentials();
                         <tr x-data="passkeyRow"
                             data-entity-id="<?= /* @noEscape */ $entityId ?>"
                             data-friendly-name="<?= $escaper->escapeHtmlAttr($credential->getFriendlyName() ?? '') ?>"
+                            data-user-handle="<?= $escaper->escapeHtmlAttr($block->getBrowserUserHandle($credential)) ?>"
                             class="border-b border-gray-200">
                             <td class="py-3 pr-4">
                                 <span x-show="notEditing"

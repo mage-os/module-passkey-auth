@@ -16,7 +16,18 @@
         ENROLLMENT_MAX_DISMISSALS = 3,
         // Re-issue the autofill challenge before the server's 5-minute TTL runs out
         CONDITIONAL_REFRESH_MS = 4 * 60000,
+        // The server's challenge lifetime: a ceremony still running after it can't verify
+        CEREMONY_TIMEOUT_MS = 5 * 60000,
+        REQUEST_TIMEOUT_MS = 30000,
+        // Verify calls are not idempotent, so give a slow success time to arrive
+        VERIFY_TIMEOUT_MS = 120000,
+        // Cap on waiting for an aborted WebAuthn request to settle before starting another
+        ABORT_SETTLE_CAP_MS = 1000,
         conditional = null,
+        // Set while a modal ceremony runs, so autofill is not re-armed underneath it
+        conditionalSuspended = false,
+        suspensions = 0,
+        modalPending = null,
         webauthnFieldSelectors = null,
         translations = null;
 
@@ -55,7 +66,71 @@
         }
     }
 
+    function namedError(name) {
+        var error = new Error('');
+
+        error.name = name;
+
+        return error;
+    }
+
+    /**
+     * Resolve once pending has settled, or after a short cap. Safari can hang
+     * a WebAuthn request started before an aborted one is released.
+     */
+    function settled(pending) {
+        if (!pending) {
+            return Promise.resolve();
+        }
+
+        return new Promise(function (resolve) {
+            setTimeout(resolve, ABORT_SETTLE_CAP_MS);
+            pending.then(resolve, resolve);
+        });
+    }
+
+    function trackModal(request) {
+        modalPending = request;
+        request.then(function () {}, function () {}).then(function () {
+            if (modalPending === request) {
+                modalPending = null;
+            }
+        });
+
+        return request;
+    }
+
+    /**
+     * Start a modal request once the previous one has settled (or after a
+     * short cap): a retry right after a timeout must not overlap the
+     * aborted request.
+     */
+    function startModal(start) {
+        return settled(modalPending).then(function () {
+            return trackModal(start());
+        });
+    }
+
+    /**
+     * Abort the autofill request and resolve once its pending get() has settled.
+     */
+    function stopConditional() {
+        if (!conditional) {
+            return Promise.resolve();
+        }
+        clearTimeout(conditional.refreshTimer);
+        if (conditional.controller) {
+            conditional.controller.abort();
+            conditional.controller = null;
+        }
+
+        return settled(conditional.pending);
+    }
+
     return {
+        REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS,
+        VERIFY_TIMEOUT_MS: VERIFY_TIMEOUT_MS,
+
         /**
          * Translate a message without mage/translate, which Hyvä doesn't load.
          * Falls back to the English text. %1, %2... are replaced by the
@@ -110,16 +185,20 @@
          * POST a JSON body to a storefront endpoint and resolve with the JSON
          * reply. Rejects with the server's message (or fallbackMessage) when
          * the reply carries errors; the error's status is the HTTP status.
+         * timeoutMs defaults to REQUEST_TIMEOUT_MS; pass VERIFY_TIMEOUT_MS for verify calls.
          */
-        postJson: function (url, body, fallbackMessage) {
-            return fetch(url, {
+        postJson: function (url, body, fallbackMessage, timeoutMs) {
+            var controller = new AbortController();
+
+            return this.withTimeout(fetch(url, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest'
                 },
                 body: JSON.stringify(body),
-                credentials: 'same-origin'
+                credentials: 'same-origin',
+                signal: controller.signal
             }).then(function (response) {
                 return response.json().then(function (data) {
                     var error;
@@ -132,7 +211,95 @@
 
                     return data;
                 });
+            }), timeoutMs || REQUEST_TIMEOUT_MS, controller);
+        },
+
+        /**
+         * Settle like promise, or reject with a TimeoutError after ms and
+         * then abort controller. Rejecting first keeps the AbortError from
+         * surfacing as the reason.
+         */
+        withTimeout: function (promise, ms, controller) {
+            return new Promise(function (resolve, reject) {
+                var timer = setTimeout(function () {
+                    reject(namedError('TimeoutError'));
+                    if (controller) {
+                        controller.abort();
+                    }
+                }, ms);
+
+                promise.then(function (value) {
+                    clearTimeout(timer);
+                    resolve(value);
+                }, function (error) {
+                    clearTimeout(timer);
+                    reject(error);
+                });
             });
+        },
+
+        /**
+         * Whether a ceremony step was given up on because it never settled.
+         */
+        isTimeout: function (error) {
+            return !!error && error.name === 'TimeoutError';
+        },
+
+        /**
+         * navigator.credentials.get() for a modal ceremony, rejected with a
+         * TimeoutError (and aborted) if it is still running when the
+         * challenge expires.
+         */
+        getCredential: function (requestOptions) {
+            var controller = new AbortController();
+
+            requestOptions.signal = controller.signal;
+
+            return this.withTimeout(
+                startModal(function () {
+                    return navigator.credentials.get(requestOptions);
+                }),
+                CEREMONY_TIMEOUT_MS,
+                controller
+            );
+        },
+
+        /**
+         * navigator.credentials.create() with the same timeout as getCredential().
+         */
+        createCredential: function (creationOptions) {
+            var controller = new AbortController();
+
+            creationOptions.signal = controller.signal;
+
+            return this.withTimeout(
+                startModal(function () {
+                    return navigator.credentials.create(creationOptions);
+                }),
+                CEREMONY_TIMEOUT_MS,
+                controller
+            );
+        },
+
+        /**
+         * Tell the browser which of the user's passkeys the server still
+         * accepts, so it can hide or remove the others. No-op when unsupported.
+         */
+        signalAcceptedCredentials: function (rpId, userHandle, credentialIds) {
+            var api = window.PublicKeyCredential;
+
+            if (!rpId || !userHandle || !api || typeof api.signalAllAcceptedCredentials !== 'function') {
+                return;
+            }
+            try {
+                api.signalAllAcceptedCredentials({
+                    rpId: rpId,
+                    userId: userHandle,
+                    allAcceptedCredentialIds: credentialIds
+                }).catch(function () {});
+            } catch (e) {
+                // Best effort only
+            }
         },
 
         /**
@@ -209,44 +376,67 @@
                 if (!available) {
                     return;
                 }
-                conditional = {config: config, restartsLeft: 3, controller: null};
+                conditional = {config: config, restartsLeft: 3, controller: null, pending: null};
                 self.markWebauthnFields(config.selectors || self.EMAIL_SELECTORS);
-                self.restartConditional();
+                self.armConditional();
             });
         },
 
         /**
-         * Cancel the pending autofill request. Required before a modal
-         * ceremony: browsers allow only one active WebAuthn request.
+         * Cancel the pending autofill request before a modal ceremony:
+         * browsers allow only one active WebAuthn request. Resolves once the
+         * aborted request has settled, or after a short cap. Autofill stays
+         * off until restartConditional().
          */
         abortConditional: function () {
-            if (conditional) {
-                clearTimeout(conditional.refreshTimer);
-                if (conditional.controller) {
-                    conditional.controller.abort();
-                    conditional.controller = null;
-                }
-            }
+            conditionalSuspended = true;
+            suspensions++;
+
+            return stopConditional();
         },
 
         /**
-         * Re-arm autofill, e.g. after a modal ceremony failed. No-op unless
-         * startConditional() armed it.
+         * Re-arm autofill, e.g. after a modal ceremony failed, once the modal
+         * request has settled (or after a short cap). No-op unless
+         * startConditional() armed it, or if another ceremony began meanwhile.
          */
         restartConditional: function () {
             var self = this,
+                suspension = suspensions;
+
+            return settled(modalPending).then(function () {
+                if (suspension !== suspensions) {
+                    return;
+                }
+                conditionalSuspended = false;
+                self.armConditional();
+            });
+        },
+
+        /**
+         * Issue a fresh autofill request, unless a modal ceremony suspended it.
+         */
+        armConditional: function () {
+            var self = this,
                 picked = false,
+                released,
                 controller;
 
-            if (!conditional) {
+            if (!conditional || conditionalSuspended) {
                 return;
             }
 
-            this.abortConditional();
+            released = stopConditional();
             controller = conditional.controller = new AbortController();
 
-            this.postJson(conditional.config.optionsUrl, {}).then(function (options) {
-                var request = self.prepareRequestOptions(options);
+            Promise.all([this.postJson(conditional.config.optionsUrl, {}), released]).then(function (values) {
+                var options = values[0],
+                    request = self.prepareRequestOptions(options),
+                    pending;
+
+                if (controller.signal.aborted) {
+                    throw namedError('AbortError');
+                }
 
                 // The browser keeps the request open for as long as the page;
                 // swap in a fresh challenge before the server expires this one.
@@ -257,7 +447,14 @@
                 request.mediation = 'conditional';
                 request.signal = controller.signal;
 
-                return navigator.credentials.get(request).then(function (credential) {
+                pending = conditional.pending = navigator.credentials.get(request);
+                pending.then(function () {}, function () {}).then(function () {
+                    if (conditional.pending === pending) {
+                        conditional.pending = null;
+                    }
+                });
+
+                return pending.then(function (credential) {
                     if (!credential) {
                         throw new Error('cancelled');
                     }
@@ -266,7 +463,7 @@
                     return self.postJson(conditional.config.verifyUrl, {
                         challengeToken: options.challengeToken,
                         credential: self.serializeAssertionResponse(credential)
-                    });
+                    }, '', VERIFY_TIMEOUT_MS);
                 });
             }).then(function (result) {
                 if (typeof conditional.config.onSuccess === 'function') {
@@ -291,7 +488,7 @@
                 }
                 if (conditional.restartsLeft > 0) {
                     conditional.restartsLeft--;
-                    self.restartConditional();
+                    self.armConditional();
                 }
             });
         },
@@ -316,7 +513,7 @@
                 });
                 return;
             }
-            this.restartConditional();
+            this.armConditional();
         },
 
         /**

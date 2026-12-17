@@ -54,7 +54,6 @@ class EngineTest extends TestCase
         $this->user->method('getUserName')->willReturn('admin');
         $this->user->method('getFirstName')->willReturn('Ada');
         $this->user->method('getLastName')->willReturn('Admin');
-
     }
 
     private function engine(): Engine

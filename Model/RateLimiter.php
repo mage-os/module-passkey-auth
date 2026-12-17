@@ -45,7 +45,11 @@ class RateLimiter
     public function checkVerifyFailRate(string $ip): void
     {
         $key = 'passkey_verify_fail_' . hash('sha256', $ip);
-        $this->checkOnly($key, self::VERIFY_FAIL_LIMIT, __('Too many failed passkey attempts. Please try again later.'));
+        $this->checkOnly(
+            $key,
+            self::VERIFY_FAIL_LIMIT,
+            __('Too many failed passkey attempts. Please try again later.')
+        );
     }
 
     public function recordVerifyFailure(string $ip): void

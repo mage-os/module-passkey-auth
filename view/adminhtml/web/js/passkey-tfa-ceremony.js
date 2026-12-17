@@ -54,7 +54,7 @@ define([
                         return self.post({
                             challenge_token: options.challengeToken,
                             credential: JSON.stringify(credential)
-                        });
+                        }, passkeyCore.VERIFY_TIMEOUT_MS);
                     });
                 })
                 .then(function () {
@@ -79,6 +79,9 @@ define([
          * @returns {String}
          */
         describeError: function (err) {
+            if (passkeyCore.isTimeout(err)) {
+                return $t('The passkey request didn\'t complete. Please try again.');
+            }
             if (typeof DOMException !== 'undefined' && err instanceof DOMException) {
                 switch (err.name) {
                     case 'NotAllowedError':
@@ -96,17 +99,27 @@ define([
         },
 
         /**
+         * @param {Object} data
+         * @param {Number} [timeout] defaults to passkeyCore.REQUEST_TIMEOUT_MS
          * @returns {Promise<Object>} rejects with an Error carrying the server message when success is false
          */
-        post: function (data) {
+        post: function (data, timeout) {
             var self = this;
 
             return Promise.resolve($.ajax({
                 url: this.postUrl,
                 type: 'POST',
                 dataType: 'json',
+                timeout: timeout || passkeyCore.REQUEST_TIMEOUT_MS,
                 data: $.extend({form_key: window.FORM_KEY}, data)
-            })).catch(function () {
+            })).catch(function (xhr) {
+                var error;
+
+                if (xhr && xhr.statusText === 'timeout') {
+                    error = new Error('');
+                    error.name = 'TimeoutError';
+                    throw error;
+                }
                 throw new Error($t('Server error. Please try again.'));
             }).then(function (response) {
                 if (response.success === false) {
