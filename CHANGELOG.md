@@ -2,11 +2,24 @@
 
 All notable changes to this module are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-16
 
 ### Breaking changes
 
-- **Requires PHP 8.3+ and Magento 2.4.9+ or Mage-OS 3.0+** (`magento/module-two-factor-auth` 1.1.8+). The new verify-identity actions use `TfaProviderSessionInterface`, which earlier TwoFactorAuth versions lack.
+- **Requires PHP 8.3+ and Magento 2.4.9+ or Mage-OS 3.0+** (`magento/module-two-factor-auth` 1.1.8+). The new verify-identity actions use `TfaProviderSessionInterface`, which earlier TwoFactorAuth versions lack. Composer won't install 1.1.0 on older stores; they stay on 1.0.x.
+- **Constructor changes in non-API classes.** If you extend these classes or configure their arguments in `di.xml`, update your code.
+  - `Block\Account\Passkeys`: adds `WebAuthnConfigInterface` before `$data`.
+  - `Controller\Account\Delete`: adds `CredentialRepositoryInterface`.
+  - `Model\CustomerSignOut`: adds `Magento\Customer\Model\Visitor`, `Magento\Customer\Model\ResourceModel\Visitor` and `Magento\Framework\Stdlib\DateTime`. (#34)
+
+### Added
+
+- Romanian (ro_RO) translation. (#23)
+- `passkeyCore.getCredential()` and `createCredential()` wrap `navigator.credentials.get()`/`create()` with a timeout tied to the challenge lifetime. `passkeyCore.isTimeout(error)` tells a timeout apart from other failures. `passkeyCore.postJson()` takes an optional timeout as its fourth argument (default `REQUEST_TIMEOUT_MS`, 30 seconds; `VERIFY_TIMEOUT_MS` is 2 minutes). (#19)
+- `passkeyCore.abortConditional()` and `restartConditional()` return promises that resolve once the pending request has settled. (#19)
+- `passkeyCore.signalAcceptedCredentials(rpId, userHandle, credentialIds)` tells browsers that support the WebAuthn Signal API which passkeys are still valid. (#19)
+- `POST /passkey/account/delete` also returns `accepted_credentials`, the customer's remaining passkeys in base64url form. (#19)
+- `Block\Account\Passkeys::getRpId()` and `getBrowserUserHandle()`.
 
 ### Fixed
 
@@ -16,7 +29,21 @@ All notable changes to this module are listed here. The format follows [Keep a C
 - Retrying right after a timed-out passkey sheet now waits for the old request to close before opening a new one, for sign-in, registration and admin 2FA. (#19)
 - On Hyvä, deleting or renaming a passkey when several are listed now acts on the row you clicked. Every row used the last row's ID and name.
 - After you delete a passkey on the Passkeys page, browsers that support the WebAuthn Signal API are told which passkeys remain, so they can stop offering the deleted one. (#19)
-- Deleting a passkey from **My Account > Passkeys** no longer signs the customer out. The next page failed with "The session has expired, please login again." (HTTP 500 in developer mode). Other sessions of the customer still end, as intended.
+- Deleting a passkey from **My Account > Passkeys** no longer signs the customer out. The next page failed with "The session has expired, please login again." (HTTP 500 in developer mode). Other sessions of the customer still end, as intended. (#34)
+- Signing in with a passkey right after signing out no longer sends the customer back to the "You are signed out" page. (#20)
+- On Hyvä, the module registers itself for the Tailwind build and ships `tailwind.config.js` (Tailwind v3) and `module.css` (Tailwind v4), so the passkey templates are styled after a theme build. (#24)
+- The passkey added and removed email templates declare the Passkeys page URL variable.
+
+### Changed
+
+- CI runs Graycore's check-extension workflow (coding standard, compile, unit and integration tests) on Magento 2.4.9+ and Mage-OS, with a `phpcs.xml.dist` that fails on warnings. JavaScript tests run with Node's test runner. (#25)
+- The unit test bootstrap no longer uses `eval()`, and the tests run on PHP 8.5 without deprecation notices.
+
+## [1.0.2] - 2026-10-26
+
+### Fixed
+
+- `GET /rest/all/schema` no longer fails with HTTP 500. The `@param` and `@return` docblocks of the passkey API interfaces now use fully qualified class names, which Magento's web API reflection needs. (#21)
 
 ## [1.0.1] - 2026-09-28
 
@@ -157,7 +184,10 @@ First release.
 - Events for registration, removal, and sign-in success and failure.
 - Settings under **Customers > Customer Configuration > Passkey Authentication**.
 
-[1.0.0]: https://github.com/mage-os-lab/module-passkey-auth/compare/1.0.0-beta3...1.0.0
-[1.0.0-beta3]: https://github.com/mage-os-lab/module-passkey-auth/compare/1.0.0-beta2...1.0.0-beta3
-[1.0.0-beta2]: https://github.com/mage-os-lab/module-passkey-auth/compare/1.0.0-beta1...1.0.0-beta2
-[1.0.0-beta1]: https://github.com/mage-os-lab/module-passkey-auth/releases/tag/1.0.0-beta1
+[1.1.0]: https://github.com/mage-os/module-passkey-auth/compare/1.0.2...1.1.0
+[1.0.2]: https://github.com/mage-os/module-passkey-auth/compare/1.0.1...1.0.2
+[1.0.1]: https://github.com/mage-os/module-passkey-auth/compare/1.0.0...1.0.1
+[1.0.0]: https://github.com/mage-os/module-passkey-auth/compare/1.0.0-beta3...1.0.0
+[1.0.0-beta3]: https://github.com/mage-os/module-passkey-auth/compare/1.0.0-beta2...1.0.0-beta3
+[1.0.0-beta2]: https://github.com/mage-os/module-passkey-auth/compare/1.0.0-beta1...1.0.0-beta2
+[1.0.0-beta1]: https://github.com/mage-os/module-passkey-auth/releases/tag/1.0.0-beta1

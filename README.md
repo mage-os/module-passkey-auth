@@ -8,7 +8,7 @@ Passwordless login for Magento 2 customer accounts using the WebAuthn/FIDO2 stan
 
 Built on [`web-auth/webauthn-lib`](https://github.com/web-auth/webauthn-lib) 5.2 or later.
 
-**Documentation:** see the [manual](https://github.com/mage-os-lab/module-passkey-auth/blob/main/docs/README.md) for setup, customer and admin guides, the headless API, and troubleshooting. Changes between releases are in [CHANGELOG.md](CHANGELOG.md).
+**Documentation:** see the [manual](https://github.com/mage-os/module-passkey-auth/blob/main/docs/README.md) for setup, customer and admin guides, the headless API, and troubleshooting. Changes between releases are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Key Features
 
@@ -39,23 +39,23 @@ The storefront screenshots show the Luma theme.
 
 | Sign in with a passkey | Enrollment prompt after password sign-in |
 |---|---|
-| ![Customer login page with a "Sign in with Passkey" button below the password form](https://raw.githubusercontent.com/mage-os-lab/module-passkey-auth/main/docs/images/login.png) | ![Account dashboard with a "Sign in faster with a passkey" banner offering Set up and Not now](https://raw.githubusercontent.com/mage-os-lab/module-passkey-auth/main/docs/images/enrollment-banner.png) |
+| ![Customer login page with a "Sign in with Passkey" button below the password form](https://raw.githubusercontent.com/mage-os/module-passkey-auth/main/docs/images/login.png) | ![Account dashboard with a "Sign in faster with a passkey" banner offering Set up and Not now](https://raw.githubusercontent.com/mage-os/module-passkey-auth/main/docs/images/enrollment-banner.png) |
 
 **My Account › Passkeys**: add, rename and delete passkeys.
 
-![Passkeys table listing two passkeys with Rename and Delete actions and an Add a Passkey button](https://raw.githubusercontent.com/mage-os-lab/module-passkey-auth/main/docs/images/account-passkeys.png)
+![Passkeys table listing two passkeys with Rename and Delete actions and an Add a Passkey button](https://raw.githubusercontent.com/mage-os/module-passkey-auth/main/docs/images/account-passkeys.png)
 
-![A passkey being renamed inline, with Save and Cancel buttons](https://raw.githubusercontent.com/mage-os-lab/module-passkey-auth/main/docs/images/rename.png)
+![A passkey being renamed inline, with Save and Cancel buttons](https://raw.githubusercontent.com/mage-os/module-passkey-auth/main/docs/images/rename.png)
 
 | On a phone | Security notification email |
 |---|---|
-| ![Passkeys page at phone width with the table stacked into labelled rows](https://raw.githubusercontent.com/mage-os-lab/module-passkey-auth/main/docs/images/mobile-passkeys.png) | ![Email telling the customer that a passkey named "Work laptop" was added to their account](https://raw.githubusercontent.com/mage-os-lab/module-passkey-auth/main/docs/images/email-added.png) |
+| ![Passkeys page at phone width with the table stacked into labelled rows](https://raw.githubusercontent.com/mage-os/module-passkey-auth/main/docs/images/mobile-passkeys.png) | ![Email telling the customer that a passkey named "Work laptop" was added to their account](https://raw.githubusercontent.com/mage-os/module-passkey-auth/main/docs/images/email-added.png) |
 
 **Admin**: the Customers › Customer Passkeys grid (single and mass revoke), and registering an admin passkey for two-factor authentication.
 
-![Customer Passkeys admin grid listing passkeys by customer email with Revoke actions](https://raw.githubusercontent.com/mage-os-lab/module-passkey-auth/main/docs/images/admin-customer-passkeys.png)
+![Customer Passkeys admin grid listing passkeys by customer email with Revoke actions](https://raw.githubusercontent.com/mage-os/module-passkey-auth/main/docs/images/admin-customer-passkeys.png)
 
-![Admin two-factor setup screen with a Register Passkey button](https://raw.githubusercontent.com/mage-os-lab/module-passkey-auth/main/docs/images/admin-2fa-register.png)
+![Admin two-factor setup screen with a Register Passkey button](https://raw.githubusercontent.com/mage-os/module-passkey-auth/main/docs/images/admin-2fa-register.png)
 
 ## Requirements
 
@@ -131,7 +131,7 @@ All business logic is exposed through `Api` interfaces:
 | `PUT` | `/V1/passkey/credentials/:entityId` | Customer (self) | Rename a passkey |
 | `DELETE` | `/V1/passkey/credentials/:entityId` | Customer (self) | Delete a passkey |
 
-Passkeys come back as `{id, name, transports, created_at, last_used_at}`, the same fields as GraphQL. See [Headless API](https://github.com/mage-os-lab/module-passkey-auth/blob/main/docs/headless-api.md#rest).
+Passkeys come back as `{id, name, transports, created_at, last_used_at}`, the same fields as GraphQL. See [Headless API](https://github.com/mage-os/module-passkey-auth/blob/main/docs/headless-api.md#rest).
 
 ### GraphQL API
 
@@ -168,7 +168,7 @@ mutation { deleteCustomerPasskey(passkeyId: 1) { success } }
 | `passkey_registration_failure` | `customer_id`, `reason`, `message` | Passkey registration failed validation |
 | `passkey_credential_remove_after` | `customer_id`, `entity_id`, `credential_id`, `credential` | Passkey deleted |
 
-`entity_id` is the row ID, `credential_id` the WebAuthn credential ID, and `reason` a fixed code (`credential_not_found` or `verification_failed`). Names and codes are constants on `Model\PasskeyEvents`. See the [Developer guide](https://github.com/mage-os-lab/module-passkey-auth/blob/main/docs/developer-guide.md#events).
+`entity_id` is the row ID, `credential_id` the WebAuthn credential ID, and `reason` a fixed code (`credential_not_found` or `verification_failed`). Names and codes are constants on `Model\PasskeyEvents`. See the [Developer guide](https://github.com/mage-os/module-passkey-auth/blob/main/docs/developer-guide.md#events).
 
 A passkey sign-in also fires core `customer_login`, on the storefront and over REST, SOAP, and GraphQL.
 
@@ -222,7 +222,7 @@ Templates are in `view/frontend/templates/` and can be overridden via theme fall
 - **HTTPS required**: WebAuthn ceremonies are rejected by browsers on non-secure origins. The module detects non-secure contexts and displays a specific error message.
 - **Change notifications**: Customers are emailed whenever a passkey is added or removed, so silent credential planting is visible. See [SECURITY.md](SECURITY.md) for the disclosure policy.
 - **Single-use challenges**: Each challenge token is claimed atomically on verification and cannot be reused.
-- **Rate limiting**: Options generation (10 requests/60s per email and IP, or per customer for registration) and failed sign-ins (5 per 15 minutes per IP, shared by the storefront, REST, and GraphQL) are rate-limited. Behind a proxy, Magento must see the real client IP. See [How it works and security](https://github.com/mage-os-lab/module-passkey-auth/blob/main/docs/security.md#rate-limits).
+- **Rate limiting**: Options generation (10 requests/60s per email and IP, or per customer for registration) and failed sign-ins (5 per 15 minutes per IP, shared by the storefront, REST, and GraphQL) are rate-limited. Behind a proxy, Magento must see the real client IP. See [How it works and security](https://github.com/mage-os/module-passkey-auth/blob/main/docs/security.md#rate-limits).
 - **Sign-count validation**: Rejects sign-ins whose signature counter doesn't increase, a sign of a cloned authenticator.
 - **Anti-enumeration**: Authentication options for an email with no passkeys (or no account) carry a stable, secret-derived decoy credential descriptor instead of an empty list.
 - **Ownership enforcement**: All credential operations validate that the credential belongs to the requesting customer.
@@ -241,5 +241,5 @@ This module is licensed under the [Open Software License 3.0](https://opensource
 
 ## Support
 
-- **Issues**: [GitHub Issues](https://github.com/mage-os-lab/module-passkey-auth/issues)
+- **Issues**: [GitHub Issues](https://github.com/mage-os/module-passkey-auth/issues)
 - **Community**: [Mage-OS Discord](http://chat.mage-os.org)
