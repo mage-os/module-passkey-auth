@@ -23,7 +23,11 @@
         VERIFY_TIMEOUT_MS = 120000,
         // Cap on waiting for an aborted WebAuthn request to settle before starting another
         ABORT_SETTLE_CAP_MS = 1000,
+        // An autofill request the browser ends sooner than this was never offered (no
+        // passkey provider, headless browser): asking again only repeats the refusal
+        CONDITIONAL_MIN_LIFETIME_MS = 1000,
         conditional = null,
+        submitListening = false,
         // Set while a modal ceremony runs, so autofill is not re-armed underneath it
         conditionalSuspended = false,
         suspensions = 0,
@@ -186,9 +190,20 @@
          * reply. Rejects with the server's message (or fallbackMessage) when
          * the reply carries errors; the error's status is the HTTP status.
          * timeoutMs defaults to REQUEST_TIMEOUT_MS; pass VERIFY_TIMEOUT_MS for verify calls.
+         * signal, when given, aborts the request too (it then rejects with an AbortError).
          */
-        postJson: function (url, body, fallbackMessage, timeoutMs) {
+        postJson: function (url, body, fallbackMessage, timeoutMs, signal) {
             var controller = new AbortController();
+
+            if (signal) {
+                if (signal.aborted) {
+                    controller.abort();
+                } else {
+                    signal.addEventListener('abort', function () {
+                        controller.abort();
+                    }, {once: true});
+                }
+            }
 
             return this.withTimeout(fetch(url, {
                 method: 'POST',
@@ -378,8 +393,47 @@
                 }
                 conditional = {config: config, restartsLeft: 3, controller: null, pending: null};
                 self.markWebauthnFields(config.selectors || self.EMAIL_SELECTORS);
+                self.cancelConditionalOnSubmit();
                 self.armConditional();
             });
+        },
+
+        /**
+         * Turn autofill off for good: abort the pending request, its options
+         * call included, and never re-arm it on this page.
+         */
+        cancelConditional: function () {
+            var stopped = stopConditional();
+
+            conditional = null;
+
+            return stopped;
+        },
+
+        /**
+         * Cancel autofill when a form with an autofill field is sent (password
+         * sign-in, checkout email step). The options call answers with the
+         * session cookie of the page that asked; an answer that arrives after
+         * the sign-in has started a new session puts the old one back, and the
+         * customer lands signed out. Capture phase: it runs before the form's
+         * own handlers, which may stop the event.
+         */
+        cancelConditionalOnSubmit: function () {
+            var self = this;
+
+            if (submitListening) {
+                return;
+            }
+            submitListening = true;
+            document.addEventListener('submit', function (event) {
+                var form = event.target;
+
+                if (conditional && webauthnFieldSelectors && form && form.querySelector
+                    && form.querySelector(webauthnFieldSelectors)
+                ) {
+                    self.cancelConditional();
+                }
+            }, true);
         },
 
         /**
@@ -419,6 +473,10 @@
         armConditional: function () {
             var self = this,
                 picked = false,
+                offered = false,
+                optionsFailed = false,
+                armedAt = null,
+                config,
                 released,
                 controller;
 
@@ -426,10 +484,19 @@
                 return;
             }
 
+            config = conditional.config;
             released = stopConditional();
             controller = conditional.controller = new AbortController();
 
-            Promise.all([this.postJson(conditional.config.optionsUrl, {}), released]).then(function (values) {
+            Promise.all([
+                // Aborted with the autofill request: a late answer must not land after a sign-in
+                this.postJson(config.optionsUrl, {}, '', REQUEST_TIMEOUT_MS, controller.signal)
+                    .catch(function (err) {
+                        optionsFailed = true;
+                        throw err;
+                    }),
+                released
+            ]).then(function (values) {
                 var options = values[0],
                     request = self.prepareRequestOptions(options),
                     pending;
@@ -447,9 +514,10 @@
                 request.mediation = 'conditional';
                 request.signal = controller.signal;
 
+                armedAt = Date.now();
                 pending = conditional.pending = navigator.credentials.get(request);
                 pending.then(function () {}, function () {}).then(function () {
-                    if (conditional.pending === pending) {
+                    if (conditional && conditional.pending === pending) {
                         conditional.pending = null;
                     }
                 });
@@ -460,14 +528,14 @@
                     }
                     picked = true;
 
-                    return self.postJson(conditional.config.verifyUrl, {
+                    return self.postJson(config.verifyUrl, {
                         challengeToken: options.challengeToken,
                         credential: self.serializeAssertionResponse(credential)
                     }, '', VERIFY_TIMEOUT_MS);
                 });
             }).then(function (result) {
-                if (typeof conditional.config.onSuccess === 'function') {
-                    conditional.config.onSuccess(result);
+                if (typeof config.onSuccess === 'function') {
+                    config.onSuccess(result);
                 } else {
                     self.completeSignIn(result);
                 }
@@ -476,15 +544,31 @@
                 // way or we hand off to a modal ceremony.
                 // Aborted, or superseded by a newer request that must not be
                 // cancelled by this one's late failure.
-                if ((err && err.name === 'AbortError') || controller !== conditional.controller) {
+                // Cancelled for good (the form was sent) counts as aborted too.
+                if ((err && err.name === 'AbortError') || !conditional || controller !== conditional.controller) {
                     return;
                 }
 
+                // The request has ended: its refresh timer must not bring it back
+                // past the rules below (re-arming sets a new one).
+                clearTimeout(conditional.refreshTimer);
+
                 // Only report failures after the user picked a passkey; the
                 // browser ending the request on its own is not something the
-                // user did. Re-arm so the autofill entry keeps working, with a cap.
-                if (picked && typeof conditional.config.onError === 'function') {
-                    conditional.config.onError(err);
+                // user did.
+                if (picked && typeof config.onError === 'function') {
+                    config.onError(err);
+                }
+
+                // Re-arm so the autofill entry keeps working, with a cap, but only
+                // when there was an entry to keep: not when the options call failed
+                // (the server said no, e.g. "Too many passkey requests", and asking
+                // again makes it worse), and not when the browser refused the request
+                // at once without the user (it can't offer autofill here, and would
+                // refuse again).
+                offered = armedAt !== null && Date.now() - armedAt >= CONDITIONAL_MIN_LIFETIME_MS;
+                if (optionsFailed || (!picked && !offered)) {
+                    return;
                 }
                 if (conditional.restartsLeft > 0) {
                     conditional.restartsLeft--;
