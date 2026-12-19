@@ -2,6 +2,13 @@
 
 All notable changes to this module are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- **A customer who signs in with a password while passkey autofill is armed can land signed out.** The autofill request's `passkey/authentication/options/` call answers with the session cookie of the page that asked. When the answer arrived after the login form was sent (password manager autofill + Enter, or a slow answer), it replaced the session `loginPost` had just started, and the next page was a guest's. Sending a form with an autofill field now aborts the pending autofill request, its options call included, and autofill is not re-armed on that page.
+- **Autofill no longer asks again when there is nothing to re-arm.** A failed options call (e.g. "Too many passkey requests") and a request the browser refuses at once without the user (no passkey provider, headless browsers) used to re-arm up to 3 times, each with a new options call. Re-arming now follows only a request the browser had offered, or a passkey the user picked that failed to verify, and an ended request's 4-minute refresh no longer re-arms it past these rules or past the cap of 3.
+
 ## [1.1.0] - 2026-12-16
 
 ### Breaking changes
