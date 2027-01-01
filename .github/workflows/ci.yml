@@ -18,7 +18,7 @@ jobs:
       matrix: ${{ steps.filter.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: graycoreio/github-actions-magento2/supported-version@v9.5.0
+      - uses: graycoreio/github-actions-magento2/supported-version@v10.0.0
         id: supported-version
         with:
           project: ecosystem
@@ -32,6 +32,6 @@ jobs:
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
   check-extension:
     needs: compute_matrix
-    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@v9.5.0
+    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@v10.0.0
     with:
       matrix: ${{ needs.compute_matrix.outputs.matrix }}
